@@ -17,6 +17,7 @@ import { Company } from '../models/Company.model';
 import { Challenge } from '../models/Challenge.model';
 import { Submission } from '../models/Submission.model';
 import { InnovatorProfile } from '../models/InnovatorProfile.model';
+import { BlogPost } from '../models/BlogPost.model';
 import { connectDatabase } from '../config/database';
 
 const companiesData = [
@@ -154,6 +155,7 @@ async function seed() {
     await Challenge.deleteMany({});
     await Submission.deleteMany({});
     await InnovatorProfile.deleteMany({});
+    await BlogPost.deleteMany({});
 
     // 2. Create Admin User
     console.log('Seeding admin user...');
@@ -315,6 +317,45 @@ async function seed() {
         rank: i === 0 ? 1 : i === 1 ? 2 : undefined
       });
       await Challenge.findByIdAndUpdate(challenge._id, { $inc: { submissionsCount: 1 } });
+    }
+
+    // 7. Seed blog posts
+    console.log('Seeding blog posts...');
+    const blogPostsData = [
+      {
+        slug: 'innovation-marketplace-trends',
+        title: 'Innovation Marketplace Trends in 2026',
+        excerpt: 'Explore the shifting landscape of global developer ecosystems, open innovation challenges, and tokenized incentive models.',
+        publishedAt: new Date('2026-07-04T12:00:00Z'),
+        author: 'OIM Team',
+        category: 'Ecosystem',
+        tags: ['Decentralized', 'AI', 'Bounties'],
+        content: 'In 2026, the landscape of open innovation is shifting from static corporate hackathons toward continuous, decentralized developers bounty platforms. Traditional organizations are increasingly leveraging open source bounty networks to solve complex cryptography, AI fine-tuning, and hardware integration challenges.\n\nWe are seeing three major trends driving this shift: the rise of specialized AI agent evaluation platforms, micro-bounties for quick bug fixes, and long-term research grants distributed automatically via smart contract escrow accounts.\n\nBy utilizing these modern marketplaces, companies reduce time-to-market by up to 40% while engaging with a global, verified network of technical experts.'
+      },
+      {
+        slug: 'how-to-win-open-source-bounties',
+        title: 'How to Win Open Source Bounties: A Practical Guide',
+        excerpt: 'Key strategies, collaboration tips, and technical preparation steps to win enterprise innovation challenges.',
+        publishedAt: new Date('2026-07-08T15:00:00Z'),
+        author: 'OIM Team',
+        category: 'Guides',
+        tags: ['Development', 'Career', 'Strategy'],
+        content: 'Winning open-source bounties requires more than just technical ability. It is about understanding the core objectives of the sponsoring company, maintaining clear communication with maintainers, and structuring your submission so it can be reviewed quickly.\n\nFirst, start by dissecting the requirements. Sponsoring companies look for solutions that integrate seamlessly with their existing architecture. Review their codebase first, align with their style guides, and comment on the challenge page to clarify requirements early.\n\nSecond, collaborate when needed. Many challenges allow teams. Combining strengths—for example, pairing a frontend engineer with a backend developer—significantly increases your chance of scoring higher. Always submit clean code, verify your types, and attach a walkthrough video explaining your architecture.'
+      },
+      {
+        slug: 'ai-powered-code-evaluation',
+        title: 'AI-Powered Code Evaluation: The Future of Grading',
+        excerpt: 'An inside look at how static and dynamic analysis models are rating complex code submissions at scale.',
+        publishedAt: new Date('2026-07-10T10:00:00Z'),
+        author: 'OIM Team',
+        category: 'Technology',
+        tags: ['AI', 'Automation', 'Mongoose'],
+        content: 'As the scale of developer platforms grows, manual code evaluation becomes a bottleneck. In 2026, marketplaces are turning to automated AI grading systems to instantly score, benchmark, and review submissions.\n\nThese systems do not just check if a solution runs; they evaluate architectural patterns, check for security vulnerabilities, calculate plagiarism ratings, and measure efficiency. For example, LLM agents analyze code quality, security compliance, and uniqueness scores on a scale of 0 to 100.\n\nThis automation ensures that innovators receive objective feedback within minutes, and allows companies to instantly surface the highest-quality solutions from thousands of entries without spending weeks filtering submissions.'
+      }
+    ];
+
+    for (const post of blogPostsData) {
+      await BlogPost.create(post);
     }
 
     console.log('Database seeded successfully!');
