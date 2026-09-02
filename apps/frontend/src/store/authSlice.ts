@@ -86,6 +86,20 @@ export const fetchMeThunk = createAsyncThunk<IUser, void>('auth/fetchMe', async 
   return response.data;
 });
 
+export const updateProfileThunk = createAsyncThunk<IUser, Partial<IUser>>('auth/updateProfile', async (payload) => {
+  const response = await fetch('/api/auth/profile', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify(payload)
+  });
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error((data as { message?: string }).message ?? 'Update failed');
+  }
+  return (data as { data: IUser }).data;
+});
+
 const authSlice = createSlice({
   name: 'auth',
   initialState,
@@ -154,6 +168,9 @@ const authSlice = createSlice({
         state.isLoading = false;
         state.user = null;
         state.isAuthenticated = false;
+      })
+      .addCase(updateProfileThunk.fulfilled, (state, action) => {
+        state.user = action.payload;
       });
   }
 });

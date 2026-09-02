@@ -440,3 +440,73 @@ export async function getUserProfileById(req: Request, res: Response): Promise<v
     throw error instanceof Error ? error : new AppError('Failed to load user profile', 500, 'USER_PROFILE_FAILED');
   }
 }
+
+/**
+ * Update the authenticated user's profile.
+ * @param req The incoming request.
+ * @param res The outgoing response.
+ * @returns Promise resolving to the JSON response.
+ */
+export async function updateProfile(req: Request, res: Response): Promise<void> {
+  try {
+    if (!req.user) {
+      throw unauthorized('Authentication required');
+    }
+
+    const { name, avatar, avatarUrl, bio, skills, portfolioUrl, location, githubUrl } = req.body;
+
+    const user = await User.findById(req.user.userId);
+    if (!user) {
+      throw unauthorized('User not found');
+    }
+
+    if (name && typeof name === 'string' && name.trim()) {
+      user.name = name.trim();
+    }
+
+    const finalAvatar = avatar !== undefined ? avatar : avatarUrl;
+    if (finalAvatar !== undefined) {
+      user.avatar = typeof finalAvatar === 'string' ? finalAvatar.trim() : finalAvatar;
+    }
+
+    await user.save();
+
+    let profileObj: any = null;
+    if (user.role === 'innovator') {
+      profileObj = await InnovatorProfile.findOne({ userId: user._id });
+      if (!profileObj) {
+        profileObj = await InnovatorProfile.create({
+          userId: user._id,
+          bio: bio || '',
+          skills: skills || [],
+          portfolioLinks: [portfolioUrl || githubUrl].filter(Boolean),
+          totalWins: 0
+        });
+      } else {
+        if (bio !== undefined) profileObj.bio = bio;
+        if (skills !== undefined) profileObj.skills = skills;
+        if (portfolioUrl !== undefined || githubUrl !== undefined) {
+          profileObj.portfolioLinks = [portfolioUrl || githubUrl].filter(Boolean);
+        }
+        await profileObj.save();
+      }
+    } else if (user.role === 'company') {
+      profileObj = await Company.findOne({ userId: user._id });
+      if (profileObj) {
+        if (bio !== undefined) profileObj.description = bio;
+        if (location !== undefined) profileObj.location = location;
+        if (portfolioUrl !== undefined) profileObj.website = portfolioUrl;
+        await profileObj.save();
+      }
+    }
+
+    res.status(200).json({
+      success: true,
+      message: 'Profile updated successfully',
+      data: stripSensitiveUser(user.toObject(), profileObj?.toObject ? profileObj.toObject() : profileObj)
+    });
+  } catch (error: unknown) {
+    throw error instanceof Error ? error : new AppError('Failed to update profile', 500, 'UPDATE_PROFILE_FAILED');
+  }
+}
+

@@ -13,8 +13,8 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import toast from 'react-hot-toast';
 import { Loader2, Plus, X } from 'lucide-react';
-import { Button } from '../../ui/Button';
-import { Input } from '../../ui/Input';
+import { Button } from '../ui/Button';
+import { Input } from '../ui/Input';
 
 const editProfileSchema = z.object({
   name: z.string().trim().min(1, 'Name is required').max(100),
@@ -34,7 +34,18 @@ const editProfileSchema = z.object({
   portfolioUrl: z.string().url().optional().or(z.literal('')),
 });
 
-type EditProfileFormData = z.infer<typeof editProfileSchema>;
+export type EditProfileFormData = {
+  name: string;
+  username: string;
+  bio?: string;
+  location?: string;
+  avatar?: string;
+  skills: string[];
+  githubUrl?: string;
+  linkedinUrl?: string;
+  twitterUrl?: string;
+  portfolioUrl?: string;
+};
 
 interface EditProfileFormProps {
   user: {
@@ -66,7 +77,7 @@ export function EditProfileForm({ user }: EditProfileFormProps) {
     setValue,
     formState: { errors },
   } = useForm<EditProfileFormData>({
-    resolver: zodResolver(editProfileSchema),
+    resolver: zodResolver(editProfileSchema) as any,
     defaultValues: {
       name: user.name,
       username: user.username || '',
@@ -191,8 +202,8 @@ export function EditProfileForm({ user }: EditProfileFormProps) {
         <div className="flex gap-2">
           <Input
             value={newSkill}
-            onChange={(e) => setNewSkill(e.target.value)}
-            onKeyPress={(e) => {
+            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setNewSkill(e.target.value)}
+            onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => {
               if (e.key === 'Enter') {
                 e.preventDefault();
                 handleAddSkill();

@@ -3,34 +3,60 @@
 import { useState, type ImgHTMLAttributes } from 'react';
 import { cn } from '../../lib/utils';
 
-export interface AvatarProps extends ImgHTMLAttributes<HTMLImageElement> {
-  name?: string;
-  size?: 'sm' | 'md' | 'lg' | 'xl';
+export interface AvatarProps extends Omit<ImgHTMLAttributes<HTMLImageElement>, 'src'> {
+  src?: string | null;
+  avatarUrl?: string | null;
+  name?: string | null;
+  email?: string | null;
+  size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl';
 }
 
-export function Avatar({ className, name = 'User', size = 'md', src, ...props }: AvatarProps): JSX.Element {
+export function getInitials(name?: string | null, email?: string | null): string {
+  if (name && name.trim()) {
+    const parts = name.trim().split(/\s+/).filter(Boolean);
+    if (parts.length === 1) {
+      return (parts[0][0] || 'U').toUpperCase();
+    }
+    if (parts.length >= 2) {
+      return ((parts[0][0] || '') + (parts[parts.length - 1][0] || '')).toUpperCase();
+    }
+  }
+
+  if (email && email.trim()) {
+    return (email.trim()[0] || 'U').toUpperCase();
+  }
+
+  return 'U';
+}
+
+export function Avatar({
+  className,
+  name,
+  email,
+  size = 'md',
+  src,
+  avatarUrl,
+  ...props
+}: AvatarProps): JSX.Element {
   const [error, setError] = useState(false);
 
-  const getInitials = (nameStr: string) => {
-    const parts = nameStr.trim().split(' ');
-    if (parts.length === 0 || !parts[0]) return 'U';
-    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-    return ((parts[0][0] || '') + (parts[parts.length - 1][0] || '')).toUpperCase();
-  };
+  const imageSrc = avatarUrl || src;
+  const hasImage = Boolean(imageSrc) && !error;
 
   const sizeClasses = {
-    sm: 'h-8 w-8 text-xs',
+    xs: 'h-7 w-7 text-[10px]',
+    sm: 'h-9 w-9 text-xs',
     md: 'h-10 w-10 text-sm',
     lg: 'h-12 w-12 text-base',
-    xl: 'h-16 w-16 text-lg'
+    xl: 'h-16 w-16 text-lg',
   }[size];
-
-  const hasImage = src && !error;
 
   return (
     <div
       className={cn(
-        'relative flex items-center justify-center rounded-full overflow-hidden select-none bg-gradient-to-br from-primary/30 to-secondary/30 text-primary dark:text-slate-200 border border-slate-200 dark:border-slate-800 font-bold shrink-0',
+        'relative flex shrink-0 items-center justify-center rounded-full overflow-hidden select-none',
+        'bg-gradient-to-br from-[#7c3aed] to-[#3b82f6] text-white font-bold shadow-sm',
+        'border border-white/20 dark:border-white/10',
         sizeClasses,
         className
       )}
@@ -38,15 +64,16 @@ export function Avatar({ className, name = 'User', size = 'md', src, ...props }:
       {hasImage ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
-          src={src}
-          alt={props.alt ?? name}
+          src={imageSrc!}
+          alt={props.alt ?? (name || 'User Avatar')}
           className="h-full w-full object-cover animate-fade-in"
           onError={() => setError(true)}
           {...props}
         />
       ) : (
-        <span>{getInitials(name)}</span>
+        <span className="tracking-wider uppercase select-none">{getInitials(name, email)}</span>
       )}
     </div>
   );
 }
+

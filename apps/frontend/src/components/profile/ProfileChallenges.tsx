@@ -21,7 +21,7 @@ interface SubmissionWithChallenge extends Submission {
 }
 
 interface ProfileChallengesProps {
-  submissions: SubmissionWithChallenge[];
+  submissions: any[];
 }
 
 export function ProfileChallenges({ submissions }: ProfileChallengesProps) {

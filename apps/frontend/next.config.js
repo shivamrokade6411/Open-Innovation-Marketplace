@@ -18,6 +18,7 @@ const nextConfig = {
       { source: '/api/auth/reset-password', destination: `${backendUrl}/api/auth/reset-password` },
       { source: '/api/auth/verify-email/:token', destination: `${backendUrl}/api/auth/verify-email/:token` },
       { source: '/api/auth/me', destination: `${backendUrl}/api/auth/me` },
+      { source: '/api/auth/profile', destination: `${backendUrl}/api/auth/profile` },
       { source: '/api/auth/users/:id', destination: `${backendUrl}/api/auth/users/:id` },
       { source: '/api/:path((?!auth/).*)', destination: `${backendUrl}/api/:path` },
     ];
