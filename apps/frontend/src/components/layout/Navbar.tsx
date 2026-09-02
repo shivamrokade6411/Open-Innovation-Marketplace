@@ -88,14 +88,12 @@ export function Navbar(): JSX.Element {
             >
               Blog
             </Link>
-            {isAuthenticated && (
-              <Link
-                href={getDashboardPath(user?.role)}
-                className="text-sm font-medium text-slate-600 hover:text-indigo-600 dark:text-slate-300 dark:hover:text-cyan-400 transition-colors"
-              >
-                Dashboard
-              </Link>
-            )}
+            <Link
+              href={isAuthenticated ? getDashboardPath(user?.role) : '/dashboard'}
+              className="text-sm font-medium text-slate-600 hover:text-indigo-600 dark:text-slate-300 dark:hover:text-cyan-400 transition-colors"
+            >
+              Dashboard
+            </Link>
           </nav>
 
           <div className="h-6 w-px bg-slate-200 dark:bg-white/10 hidden md:block" />
@@ -239,6 +237,13 @@ export function Navbar(): JSX.Element {
               className="px-3 py-2.5 rounded-lg text-base font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/5 dark:hover:text-white transition-colors"
             >
               Blog
+            </Link>
+            <Link
+              href={isAuthenticated ? getDashboardPath(user?.role) : '/dashboard'}
+              onClick={() => setMobileMenuOpen(false)}
+              className="px-3 py-2.5 rounded-lg text-base font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/5 dark:hover:text-white transition-colors"
+            >
+              Dashboard
             </Link>
 
             {isAuthenticated && user && (
