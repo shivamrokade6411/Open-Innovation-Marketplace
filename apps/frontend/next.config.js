@@ -8,15 +8,6 @@ const nextConfig = {
       { protocol: 'https', hostname: 'res.cloudinary.com' }
     ]
   },
-  async redirects() {
-    return [
-      {
-        source: '/',
-        destination: '/dashboard',
-        permanent: false,
-      },
-    ];
-  },
   async rewrites() {
     return [
       { source: '/api/auth/login', destination: `${backendUrl}/api/auth/login` },

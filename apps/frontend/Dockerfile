@@ -56,7 +56,7 @@ COPY --from=builder /app/packages/shared ./packages/shared
 COPY --from=builder /app/apps/frontend/package.json ./apps/frontend/
 COPY --from=builder /app/apps/frontend/next.config.js ./apps/frontend/
 COPY --from=builder /app/apps/frontend/tailwind.config.ts ./apps/frontend/
-COPY --from=builder /app/apps/frontend/postcss.config.js ./apps/frontend/ || true
+COPY --from=builder /app/apps/frontend/postcss.config.js ./apps/frontend/
 COPY --from=builder /app/apps/frontend/public ./apps/frontend/public
 COPY --from=builder /app/apps/frontend/.next ./apps/frontend/.next
 

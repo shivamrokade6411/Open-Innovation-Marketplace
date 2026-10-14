@@ -12,9 +12,9 @@ export default function PublicLayout({ children }: { children: ReactNode }): JSX
   return (
     <div className="flex min-h-screen flex-col">
       <Navbar />
-      <main className="flex-grow">
+      <div className="flex-grow">
         {children}
-      </main>
+      </div>
       <Footer />
     </div>
   );
