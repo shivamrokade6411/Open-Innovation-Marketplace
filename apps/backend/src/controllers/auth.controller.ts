@@ -113,12 +113,13 @@ export async function register(req: Request, res: Response): Promise<void> {
     const verifyToken = crypto.randomBytes(32).toString('hex');
     const verificationTokenHash = crypto.createHash('sha256').update(verifyToken).digest('hex');
 
+    const isDev = process.env.NODE_ENV !== 'production';
     const user = await User.create({
       name: payload.name,
       email: payload.email,
       passwordHash: payload.password,
       role: payload.role,
-      isVerified: false,
+      isVerified: isDev,
       isActive: true,
       verificationToken: verificationTokenHash,
       refreshTokens: []
@@ -186,7 +187,7 @@ export async function login(req: Request, res: Response): Promise<void> {
     if (!user) {
       throw unauthorized('Invalid credentials');
     }
-    if (!user.isVerified) {
+    if (!user.isVerified && process.env.NODE_ENV === 'production') {
       throw new AppError('Email is not verified', 403, 'EMAIL_NOT_VERIFIED');
     }
     if (!user.isActive) {

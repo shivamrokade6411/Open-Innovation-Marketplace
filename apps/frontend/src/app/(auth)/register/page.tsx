@@ -102,6 +102,8 @@ export default function RegisterPage(): JSX.Element {
         triggerCelebration();
         const role = action.payload.user.role;
         router.push(role === 'innovator' ? '/dashboard/profile' : role === 'company' ? '/company/dashboard' : '/admin');
+      } else if (registerThunk.rejected.match(action)) {
+        setError(action.error.message ?? 'Registration failed');
       }
     } catch (submitError) {
       if (submitError instanceof z.ZodError) {

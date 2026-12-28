@@ -16,14 +16,37 @@ type AuthState = {
   error: string | null;
 };
 
-const initialState: AuthState = {
-  user: null,
-  accessToken: null,
-  refreshToken: null,
-  isAuthenticated: false,
-  isLoading: false,
-  error: null
+const getInitialState = (): AuthState => {
+  if (typeof window === 'undefined') {
+    return {
+      user: null,
+      accessToken: null,
+      refreshToken: null,
+      isAuthenticated: false,
+      isLoading: false,
+      error: null
+    };
+  }
+  const token = localStorage.getItem('accessToken');
+  const refreshToken = localStorage.getItem('refreshToken');
+  let user: IUser | null = null;
+  try {
+    const rawUser = localStorage.getItem('authUser');
+    if (rawUser) user = JSON.parse(rawUser);
+  } catch {
+    // Ignore invalid JSON
+  }
+  return {
+    user,
+    accessToken: token,
+    refreshToken,
+    isAuthenticated: Boolean(token),
+    isLoading: false,
+    error: null
+  };
 };
+
+const initialState: AuthState = getInitialState();
 
 type AuthResponse = {
   tokens: IAuthTokens;
@@ -36,9 +59,14 @@ type Credentials = {
 };
 
 async function postJson<T>(url: string, body: Record<string, unknown>): Promise<T> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (typeof window !== 'undefined') {
+    const token = localStorage.getItem('accessToken');
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+  }
   const response = await fetch(url, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers,
     credentials: 'include',
     body: JSON.stringify(body)
   });
@@ -50,9 +78,14 @@ async function postJson<T>(url: string, body: Record<string, unknown>): Promise<
 }
 
 async function getJson<T>(url: string): Promise<T> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (typeof window !== 'undefined') {
+    const token = localStorage.getItem('accessToken');
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+  }
   const response = await fetch(url, {
     method: 'GET',
-    headers: { 'Content-Type': 'application/json' },
+    headers,
     credentials: 'include'
   });
   const data = await response.json() as T;
@@ -110,6 +143,11 @@ const authSlice = createSlice({
       state.refreshToken = action.payload.tokens.refreshToken;
       state.isAuthenticated = true;
       state.error = null;
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('accessToken', action.payload.tokens.accessToken);
+        localStorage.setItem('refreshToken', action.payload.tokens.refreshToken);
+        localStorage.setItem('authUser', JSON.stringify(action.payload.user));
+      }
     },
     clearAuth(state) {
       state.user = null;
@@ -117,9 +155,17 @@ const authSlice = createSlice({
       state.refreshToken = null;
       state.isAuthenticated = false;
       state.error = null;
+      if (typeof window !== 'undefined') {
+        localStorage.removeItem('accessToken');
+        localStorage.removeItem('refreshToken');
+        localStorage.removeItem('authUser');
+      }
     },
     updateUser(state, action: PayloadAction<Partial<IUser>>) {
       state.user = state.user ? { ...state.user, ...action.payload } : state.user;
+      if (typeof window !== 'undefined' && state.user) {
+        localStorage.setItem('authUser', JSON.stringify(state.user));
+      }
     }
   },
   extraReducers(builder) {
@@ -134,6 +180,11 @@ const authSlice = createSlice({
         state.accessToken = action.payload.tokens.accessToken;
         state.refreshToken = action.payload.tokens.refreshToken;
         state.isAuthenticated = true;
+        if (typeof window !== 'undefined') {
+          localStorage.setItem('accessToken', action.payload.tokens.accessToken);
+          localStorage.setItem('refreshToken', action.payload.tokens.refreshToken);
+          localStorage.setItem('authUser', JSON.stringify(action.payload.user));
+        }
       })
       .addCase(loginThunk.rejected, (state, action) => {
         state.isLoading = false;
@@ -144,16 +195,30 @@ const authSlice = createSlice({
         state.accessToken = action.payload.tokens.accessToken;
         state.refreshToken = action.payload.tokens.refreshToken;
         state.isAuthenticated = true;
+        if (typeof window !== 'undefined') {
+          localStorage.setItem('accessToken', action.payload.tokens.accessToken);
+          localStorage.setItem('refreshToken', action.payload.tokens.refreshToken);
+          localStorage.setItem('authUser', JSON.stringify(action.payload.user));
+        }
       })
       .addCase(refreshTokenThunk.fulfilled, (state, action) => {
         state.accessToken = action.payload.tokens.accessToken;
         state.refreshToken = action.payload.tokens.refreshToken;
+        if (typeof window !== 'undefined') {
+          localStorage.setItem('accessToken', action.payload.tokens.accessToken);
+          localStorage.setItem('refreshToken', action.payload.tokens.refreshToken);
+        }
       })
       .addCase(logoutThunk.fulfilled, (state) => {
         state.user = null;
         state.accessToken = null;
         state.refreshToken = null;
         state.isAuthenticated = false;
+        if (typeof window !== 'undefined') {
+          localStorage.removeItem('accessToken');
+          localStorage.removeItem('refreshToken');
+          localStorage.removeItem('authUser');
+        }
       })
       .addCase(fetchMeThunk.pending, (state) => {
         state.isLoading = true;

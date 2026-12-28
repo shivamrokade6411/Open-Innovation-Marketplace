@@ -45,6 +45,8 @@ export default function LoginPage(): JSX.Element {
           return;
         }
         router.push(role === 'admin' ? '/admin' : '/company/dashboard');
+      } else if (loginThunk.rejected.match(action)) {
+        setError(action.error.message ?? 'Login failed. Please check your credentials.');
       }
     } catch (submitError) {
       setError(submitError instanceof Error ? submitError.message : 'Login failed');

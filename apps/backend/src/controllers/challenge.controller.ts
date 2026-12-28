@@ -5,6 +5,7 @@
  */
 
 import type { Request, Response } from 'express';
+import mongoose from 'mongoose';
 import { z } from 'zod';
 import { Challenge } from '../models/Challenge.model';
 import { Submission } from '../models/Submission.model';
@@ -215,13 +216,19 @@ export async function getChallenges(req: Request, res: Response): Promise<void> 
  * @throws AppError when the challenge is missing.
  */
 export async function getChallengeById(req: Request, res: Response): Promise<void> {
-  const challenge = await Challenge.findById(req.params.id)
+  const isMongoId = mongoose.isValidObjectId(req.params.id);
+  const titleSearch = req.params.id.replace(/-/g, ' ');
+  const filter = isMongoId
+    ? { _id: req.params.id }
+    : { title: new RegExp(`^${titleSearch}$`, 'i') };
+
+  const challenge = await Challenge.findOne(filter)
     .populate('companyId', 'companyName logo slug description size location website')
     .lean();
   if (!challenge) {
     throw new AppError('Challenge not found', 404, 'CHALLENGE_NOT_FOUND');
   }
-  await Challenge.findByIdAndUpdate(req.params.id, { $inc: { views: 1 } });
+  await Challenge.findByIdAndUpdate(challenge._id, { $inc: { views: 1 } });
   res.status(200).json({ success: true, message: 'Challenge loaded', data: challenge });
 }
 
