@@ -45,13 +45,16 @@ const certificateSchema = new mongoose_1.Schema({
     challengeId: { type: mongoose_1.Schema.Types.ObjectId, ref: 'Challenge', required: true },
     submissionId: { type: mongoose_1.Schema.Types.ObjectId, ref: 'Submission', required: true },
     certificateNumber: { type: String, required: true, unique: true },
+    hash: { type: String, required: true, unique: true, index: true },
     type: { type: String, enum: ['winner', 'participant', 'finalist'], required: true },
     issueDate: { type: Date, default: Date.now },
     qrCode: { type: String, required: true },
     verificationUrl: { type: String, required: true },
+    rewardAmount: { type: Number, default: 0 },
+    rewardCurrency: { type: String, default: 'USD' },
+    payoutStatus: { type: String, enum: ['pending', 'processing', 'completed', 'failed'], default: 'pending' },
+    txRef: { type: String, default: null },
     metadata: { type: Map, of: mongoose_1.Schema.Types.Mixed, default: {} },
     isRevoked: { type: Boolean, default: false }
 }, { timestamps: { createdAt: true, updatedAt: false } });
-certificateSchema.index({ certificateNumber: 1 }, { unique: true });
-certificateSchema.index({ userId: 1 });
 exports.Certificate = mongoose_1.default.models.Certificate || mongoose_1.default.model('Certificate', certificateSchema);

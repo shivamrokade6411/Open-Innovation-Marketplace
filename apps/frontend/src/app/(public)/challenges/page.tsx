@@ -113,7 +113,6 @@ export default function ChallengesPage(): JSX.Element {
   const { data: responseData, isLoading, error } = useQuery<{ success: boolean; data: IChallenge[]; meta: { page: number; limit: number; total: number; hasMore: boolean } }>({
     queryKey: ['challenges', { debouncedSearch, selectedCategory, selectedDifficulties, remoteOnly, minPrize, sortBy, currentPage, selectedStatus, selectedDeadline, industry, company, skill }],
     queryFn: async () => {
-      const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL ?? 'http://localhost:5000';
       const params = new URLSearchParams();
       if (debouncedSearch) params.append('search', debouncedSearch);
       if (selectedCategory && selectedCategory !== 'all') params.append('category', selectedCategory);

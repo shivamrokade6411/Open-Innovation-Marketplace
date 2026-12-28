@@ -34,8 +34,7 @@ export default function LeaderboardPage(): JSX.Element {
   const { data: leaderboard = [], isLoading } = useQuery<LeaderboardEntry[]>({
     queryKey: ['leaderboard', category],
     queryFn: async () => {
-      const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL ?? 'http://localhost:5000';
-      const res = await fetch(`${backendUrl}/api/leaderboard?category=${category}`);
+      const res = await fetch(`/api/leaderboard?category=${category}`);
       if (!res.ok) throw new Error('Failed to fetch leaderboard data');
       const json = await res.json() as { success: boolean; data: any[] };
       

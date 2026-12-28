@@ -18,6 +18,8 @@ const User_model_1 = require("../models/User.model");
 const Company_model_1 = require("../models/Company.model");
 const Challenge_model_1 = require("../models/Challenge.model");
 const Submission_model_1 = require("../models/Submission.model");
+const InnovatorProfile_model_1 = require("../models/InnovatorProfile.model");
+const BlogPost_model_1 = require("../models/BlogPost.model");
 const database_1 = require("../config/database");
 const companiesData = [
     {
@@ -26,9 +28,12 @@ const companiesData = [
         passwordHash: 'Company@123',
         role: 'company',
         companyName: 'TechCorp Solutions',
+        slug: 'techcorp-solutions',
+        description: 'Empowering enterprise digital transformation through scalable AI agent networks and robust cloud integrations.',
         industry: 'Enterprise Software',
         size: 'enterprise',
-        location: 'San Francisco, CA'
+        location: 'San Francisco, CA',
+        website: 'https://techcorp.solutions'
     },
     {
         name: 'EcoSphere Tech',
@@ -36,9 +41,90 @@ const companiesData = [
         passwordHash: 'Company@123',
         role: 'company',
         companyName: 'EcoSphere Tech',
+        slug: 'ecosphere-tech',
+        description: 'Pioneering the future of clean, sustainable energy tracking systems, carbon capture platforms, and IoT micro-grid optimizations.',
         industry: 'Cleantech',
         size: 'medium',
-        location: 'Berlin, Germany'
+        location: 'Berlin, Germany',
+        website: 'https://ecosphere.dev'
+    },
+    {
+        name: 'BioSynthetix Labs',
+        email: 'research@biosynthetix.com',
+        passwordHash: 'Company@123',
+        role: 'company',
+        companyName: 'BioSynthetix Labs',
+        slug: 'biosynthetix-labs',
+        description: 'Accelerating computational drug discovery, gene therapy sequencing, and synthetic biology pipelines through advanced machine learning models.',
+        industry: 'Biotechnology',
+        size: 'startup',
+        location: 'Boston, MA',
+        website: 'https://biosynthetix.io'
+    },
+    {
+        name: 'Apex Autonomous',
+        email: 'drives@apex.auto',
+        passwordHash: 'Company@123',
+        role: 'company',
+        companyName: 'Apex Autonomous',
+        slug: 'apex-autonomous',
+        description: 'Building next-generation simulation modeling environments, high-precision telemetry software, and sensor fusion engines for autonomous vehicle fleets.',
+        industry: 'Automotive & Robotics',
+        size: 'large',
+        location: 'Detroit, MI',
+        website: 'https://apex.auto'
+    },
+    {
+        name: 'Quantum Leap Corp',
+        email: 'info@quantumleap.ca',
+        passwordHash: 'Company@123',
+        role: 'company',
+        companyName: 'Quantum Leap Corp',
+        slug: 'quantum-leap',
+        description: 'Providing secure quantum computing cloud access, high-level developer software kits, and post-quantum encryption protocols for financial systems.',
+        industry: 'Quantum Computing',
+        size: 'startup',
+        location: 'Vancouver, Canada',
+        website: 'https://quantumleap.ca'
+    },
+    {
+        name: 'CyberShield Security',
+        email: 'ops@cybershield.net',
+        passwordHash: 'Company@123',
+        role: 'company',
+        companyName: 'CyberShield Security',
+        slug: 'cybershield-security',
+        description: 'Protecting global enterprise digital infrastructure through automated threat emulation, API penetration testing, and zero-trust authentication networks.',
+        industry: 'Cybersecurity',
+        size: 'enterprise',
+        location: 'Washington, D.C.',
+        website: 'https://cybershield.net'
+    },
+    {
+        name: 'Nova Space Systems',
+        email: 'launch@novaspace.co',
+        passwordHash: 'Company@123',
+        role: 'company',
+        companyName: 'Nova Space Systems',
+        slug: 'nova-space-systems',
+        description: 'Pioneering modular orbital delivery systems, low-earth orbit telecommunication satellite arrays, and robotic docking controls.',
+        industry: 'Aerospace',
+        size: 'medium',
+        location: 'Austin, TX',
+        website: 'https://novaspace.co'
+    },
+    {
+        name: 'Fintech Flow',
+        email: 'billing@fintechflow.uk',
+        passwordHash: 'Company@123',
+        role: 'company',
+        companyName: 'Fintech Flow',
+        slug: 'fintech-flow',
+        description: 'Empowering next-gen payment gateways, localized banking API middleware, decentralized ledger accounting, and real-time fraud prevention systems.',
+        industry: 'FinTech',
+        size: 'large',
+        location: 'London, UK',
+        website: 'https://fintechflow.uk'
     }
 ];
 const innovatorsData = [
@@ -46,7 +132,15 @@ const innovatorsData = [
     { name: 'Bob Smith', email: 'bob@innovate.dev', passwordHash: 'Innovator@123', skills: ['Python', 'TensorFlow', 'PyTorch', 'FastAPI'] },
     { name: 'Charlie Kim', email: 'charlie@innovate.dev', passwordHash: 'Innovator@123', skills: ['Solidity', 'Go', 'Rust', 'Web3.js'] },
     { name: 'David Lee', email: 'david@innovate.dev', passwordHash: 'Innovator@123', skills: ['Flutter', 'Swift', 'Kotlin', 'Firebase'] },
-    { name: 'Emma Watson', email: 'emma@innovate.dev', passwordHash: 'Innovator@123', skills: ['UI/UX', 'Figma', 'CSS', 'Tailwind'] }
+    { name: 'Emma Watson', email: 'emma@innovate.dev', passwordHash: 'Innovator@123', skills: ['UI/UX', 'Figma', 'CSS', 'Tailwind'] },
+    {
+        name: 'Shivam Rokade',
+        email: 'shivam@innovate.dev',
+        passwordHash: 'Innovator@123',
+        bio: 'Product-minded full-stack developer building SaaS experiences, AI-powered workflows, and user-centered digital products.',
+        skills: ['React', 'Next.js', 'TypeScript', 'Node.js', 'MongoDB', 'Tailwind CSS'],
+        portfolioLinks: ['https://github.com/shivamrokade6411']
+    }
 ];
 async function seed() {
     try {
@@ -58,6 +152,8 @@ async function seed() {
         await Company_model_1.Company.deleteMany({});
         await Challenge_model_1.Challenge.deleteMany({});
         await Submission_model_1.Submission.deleteMany({});
+        await InnovatorProfile_model_1.InnovatorProfile.deleteMany({});
+        await BlogPost_model_1.BlogPost.deleteMany({});
         // 2. Create Admin User
         console.log('Seeding admin user...');
         await User_model_1.User.create({
@@ -66,8 +162,7 @@ async function seed() {
             passwordHash: 'Admin@123',
             role: 'admin',
             isVerified: true,
-            isActive: true,
-            skills: ['Security', 'Management']
+            isActive: true
         });
         // 3. Create Companies (User + Company profile)
         console.log('Seeding companies...');
@@ -79,20 +174,26 @@ async function seed() {
                 passwordHash: c.passwordHash,
                 role: c.role,
                 isVerified: true,
-                isActive: true,
-                skills: []
+                isActive: true
             });
             const companyProfile = await Company_model_1.Company.create({
                 userId: user._id.toString(),
                 companyName: c.companyName,
+                slug: c.slug,
+                description: c.description,
                 industry: c.industry,
                 size: c.size,
                 location: c.location,
+                website: c.website,
                 verificationStatus: 'verified',
                 totalChallenges: 0,
                 totalHires: 0,
                 rating: 4.8,
-                socialLinks: {}
+                socialLinks: {
+                    twitter: `https://twitter.com/${c.slug}`,
+                    linkedin: `https://linkedin.com/company/${c.slug}`,
+                    github: `https://github.com/${c.slug}`
+                }
             });
             seededCompanies.push(companyProfile);
         }
@@ -106,8 +207,14 @@ async function seed() {
                 passwordHash: inn.passwordHash,
                 role: 'innovator',
                 isVerified: true,
-                isActive: true,
-                skills: inn.skills
+                isActive: true
+            });
+            await InnovatorProfile_model_1.InnovatorProfile.create({
+                userId: user._id.toString(),
+                bio: inn.bio || `${inn.name} is a passionate innovator.`,
+                skills: inn.skills,
+                portfolioLinks: inn.portfolioLinks || [`https://github.com/${inn.name.toLowerCase().replace(' ', '')}`],
+                totalWins: 0
             });
             seededInnovators.push(user);
         }
@@ -195,6 +302,44 @@ async function seed() {
                 reviewNotes: i === 0 ? 'Outstanding work!' : undefined,
                 rank: i === 0 ? 1 : i === 1 ? 2 : undefined
             });
+            await Challenge_model_1.Challenge.findByIdAndUpdate(challenge._id, { $inc: { submissionsCount: 1 } });
+        }
+        // 7. Seed blog posts
+        console.log('Seeding blog posts...');
+        const blogPostsData = [
+            {
+                slug: 'innovation-marketplace-trends',
+                title: 'Innovation Marketplace Trends in 2026',
+                excerpt: 'Explore the shifting landscape of global developer ecosystems, open innovation challenges, and tokenized incentive models.',
+                publishedAt: new Date('2026-07-04T12:00:00Z'),
+                author: 'OIM Team',
+                category: 'Ecosystem',
+                tags: ['Decentralized', 'AI', 'Bounties'],
+                content: 'In 2026, the landscape of open innovation is shifting from static corporate hackathons toward continuous, decentralized developers bounty platforms. Traditional organizations are increasingly leveraging open source bounty networks to solve complex cryptography, AI fine-tuning, and hardware integration challenges.\n\nWe are seeing three major trends driving this shift: the rise of specialized AI agent evaluation platforms, micro-bounties for quick bug fixes, and long-term research grants distributed automatically via smart contract escrow accounts.\n\nBy utilizing these modern marketplaces, companies reduce time-to-market by up to 40% while engaging with a global, verified network of technical experts.'
+            },
+            {
+                slug: 'how-to-win-open-source-bounties',
+                title: 'How to Win Open Source Bounties: A Practical Guide',
+                excerpt: 'Key strategies, collaboration tips, and technical preparation steps to win enterprise innovation challenges.',
+                publishedAt: new Date('2026-07-08T15:00:00Z'),
+                author: 'OIM Team',
+                category: 'Guides',
+                tags: ['Development', 'Career', 'Strategy'],
+                content: 'Winning open-source bounties requires more than just technical ability. It is about understanding the core objectives of the sponsoring company, maintaining clear communication with maintainers, and structuring your submission so it can be reviewed quickly.\n\nFirst, start by dissecting the requirements. Sponsoring companies look for solutions that integrate seamlessly with their existing architecture. Review their codebase first, align with their style guides, and comment on the challenge page to clarify requirements early.\n\nSecond, collaborate when needed. Many challenges allow teams. Combining strengths—for example, pairing a frontend engineer with a backend developer—significantly increases your chance of scoring higher. Always submit clean code, verify your types, and attach a walkthrough video explaining your architecture.'
+            },
+            {
+                slug: 'ai-powered-code-evaluation',
+                title: 'AI-Powered Code Evaluation: The Future of Grading',
+                excerpt: 'An inside look at how static and dynamic analysis models are rating complex code submissions at scale.',
+                publishedAt: new Date('2026-07-10T10:00:00Z'),
+                author: 'OIM Team',
+                category: 'Technology',
+                tags: ['AI', 'Automation', 'Mongoose'],
+                content: 'As the scale of developer platforms grows, manual code evaluation becomes a bottleneck. In 2026, marketplaces are turning to automated AI grading systems to instantly score, benchmark, and review submissions.\n\nThese systems do not just check if a solution runs; they evaluate architectural patterns, check for security vulnerabilities, calculate plagiarism ratings, and measure efficiency. For example, LLM agents analyze code quality, security compliance, and uniqueness scores on a scale of 0 to 100.\n\nThis automation ensures that innovators receive objective feedback within minutes, and allows companies to instantly surface the highest-quality solutions from thousands of entries without spending weeks filtering submissions.'
+            }
+        ];
+        for (const post of blogPostsData) {
+            await BlogPost_model_1.BlogPost.create(post);
         }
         console.log('Database seeded successfully!');
     }

@@ -51,10 +51,12 @@ const MOCK_COMPANIES: Company[] = [
   }
 ];
 
+export const dynamic = 'force-dynamic';
+
 export default async function CompaniesPage(): Promise<JSX.Element> {
   let companies: Company[] = [];
   try {
-    const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL ?? 'http://localhost:5000';
+    const backendUrl = (process.env.NEXT_PUBLIC_BACKEND_URL ?? 'http://localhost:5000').replace(/\/+$/, '');
     const res = await fetch(`${backendUrl}/api/companies`, { next: { revalidate: 60 } });
     if (res.ok) {
       const json = await res.json();

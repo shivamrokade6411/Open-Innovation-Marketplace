@@ -54,8 +54,8 @@ const teamSchema = new mongoose_1.Schema({
     inviteCode: { type: String, required: true, unique: true },
     maxMembers: { type: Number, default: 5 },
     status: { type: String, default: 'active' },
+    logo: { type: String, default: '' },
     submissionId: { type: mongoose_1.Schema.Types.ObjectId, ref: 'Submission' }
 }, { timestamps: true });
-teamSchema.index({ challengeId: 1 });
 teamSchema.index({ leaderId: 1 });
 exports.Team = mongoose_1.default.models.Team || mongoose_1.default.model('Team', teamSchema);

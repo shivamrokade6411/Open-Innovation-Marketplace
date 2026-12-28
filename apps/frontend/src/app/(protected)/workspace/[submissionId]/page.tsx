@@ -96,7 +96,7 @@ export default function WorkspacePage(): JSX.Element {
   useEffect(() => {
     if (!submissionId) return;
 
-    const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL ?? 'http://localhost:5000';
+    const backendUrl = (process.env.NEXT_PUBLIC_BACKEND_URL ?? 'http://localhost:5000').replace(/\/+$/, '');
     // Create socket connection to /chat namespace
     const socket = io(`${backendUrl}/chat`, {
       auth: { token: 'mock-session-or-jwt' }, // backend middleware accepts connection

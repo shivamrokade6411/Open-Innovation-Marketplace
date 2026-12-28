@@ -8,15 +8,8 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.authRateLimiter = exports.globalRateLimiter = void 0;
 exports.createRateLimiter = createRateLimiter;
 const errorHandler_middleware_1 = require("./errorHandler.middleware");
-const requestBuckets = new Map();
-/**
- * Rate limit requests by IP address.
- * @param limit Maximum requests within the window.
- * @param windowMs Window size in milliseconds.
- * @returns Express middleware that enforces the configured limit.
- * @throws AppError when the rate limit is exceeded.
- */
 function createRateLimiter(limit, windowMs) {
+    const requestBuckets = new Map();
     return (req, res, next) => {
         const key = req.ip ?? req.socket.remoteAddress ?? 'unknown';
         const now = Date.now();

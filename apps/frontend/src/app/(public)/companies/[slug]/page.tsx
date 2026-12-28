@@ -129,7 +129,7 @@ interface CompanyDetailResponse {
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-  const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL ?? 'http://localhost:5000';
+  const backendUrl = (process.env.NEXT_PUBLIC_BACKEND_URL ?? 'http://localhost:5000').replace(/\/+$/, '');
   try {
     const res = await fetch(`${backendUrl}/api/companies/${params.slug}`);
     if (res.ok) {
@@ -153,7 +153,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 }
 
 export default async function CompanyProfilePage({ params }: PageProps): Promise<JSX.Element> {
-  const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL ?? 'http://localhost:5000';
+  const backendUrl = (process.env.NEXT_PUBLIC_BACKEND_URL ?? 'http://localhost:5000').replace(/\/+$/, '');
   let companyData: CompanyDetailResponse['data'] | null = null;
   let fetchError = false;
 

@@ -1,0 +1,15 @@
+node_modules
+.git
+.gitignore
+.github
+.local-db
+.next
+.turbo
+.vercel
+dist
+coverage
+*.log
+*.tsbuildinfo
+.env
+.env.*
+!.env.example

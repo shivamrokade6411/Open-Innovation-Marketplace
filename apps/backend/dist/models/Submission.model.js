@@ -41,7 +41,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.Submission = void 0;
 const mongoose_1 = __importStar(require("mongoose"));
 const submissionSchema = new mongoose_1.Schema({
-    challengeId: { type: mongoose_1.Schema.Types.ObjectId, ref: 'Challenge', required: true, index: true },
+    challengeId: { type: mongoose_1.Schema.Types.ObjectId, ref: 'Challenge', required: true },
     userId: { type: mongoose_1.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     title: { type: String, required: true, trim: true },
     description: { type: String, required: true },
@@ -49,6 +49,7 @@ const submissionSchema = new mongoose_1.Schema({
     githubUrl: { type: String },
     videoUrl: { type: String },
     pdfUrl: { type: String },
+    sandboxUrl: { type: String },
     files: { type: [String], default: [] },
     techStack: { type: [String], default: [] },
     status: { type: String, enum: ['submitted', 'underReview', 'shortlisted', 'winner', 'rejected'], default: 'submitted', index: true },
@@ -68,6 +69,5 @@ const submissionSchema = new mongoose_1.Schema({
     certificateId: { type: mongoose_1.Schema.Types.ObjectId, ref: 'Certificate' }
 }, { timestamps: true });
 submissionSchema.index({ challengeId: 1, userId: 1 }, { unique: true });
-submissionSchema.index({ status: 1 });
 submissionSchema.index({ score: -1 });
 exports.Submission = mongoose_1.default.models.Submission || mongoose_1.default.model('Submission', submissionSchema);

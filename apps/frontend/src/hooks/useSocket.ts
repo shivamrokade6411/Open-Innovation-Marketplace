@@ -29,7 +29,8 @@ export function useSocket(token: string | null): UseSocketResult {
     if (!token) {
       return null;
     }
-    return io(process.env.NEXT_PUBLIC_BACKEND_URL ?? 'http://localhost:5000', {
+    const backendUrl = (process.env.NEXT_PUBLIC_BACKEND_URL ?? 'http://localhost:5000').replace(/\/+$/, '');
+    return io(backendUrl, {
       path: '/socket.io',
       transports: ['websocket'],
       auth: { token },

@@ -19,3 +19,6 @@ exports.authRouter.post('/forgot-password', rateLimiter_middleware_1.authRateLim
 exports.authRouter.post('/reset-password', rateLimiter_middleware_1.authRateLimiter, auth_controller_1.resetPassword);
 exports.authRouter.get('/verify-email/:token', auth_controller_1.verifyEmail);
 exports.authRouter.get('/me', auth_middleware_1.authenticateJWT, auth_controller_1.getMe);
+exports.authRouter.put('/me', auth_middleware_1.authenticateJWT, auth_controller_1.updateProfile);
+exports.authRouter.put('/profile', auth_middleware_1.authenticateJWT, auth_controller_1.updateProfile);
+exports.authRouter.get('/users/:id', auth_controller_1.getUserProfileById);

@@ -46,10 +46,9 @@ const conversationSchema = new mongoose_1.Schema({
     lastActivity: { type: Date, default: Date.now },
     unreadCounts: { type: Map, of: Number, default: {} }
 }, { timestamps: true });
-conversationSchema.index({ participants: 1 });
 conversationSchema.index({ lastActivity: -1 });
 const messageSchema = new mongoose_1.Schema({
-    conversationId: { type: mongoose_1.Schema.Types.ObjectId, ref: 'Conversation', required: true, index: true },
+    conversationId: { type: mongoose_1.Schema.Types.ObjectId, ref: 'Conversation', required: true },
     senderId: { type: mongoose_1.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     receiverId: { type: mongoose_1.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     content: { type: String, required: true },
@@ -60,7 +59,5 @@ const messageSchema = new mongoose_1.Schema({
     isDeleted: { type: Boolean, default: false }
 }, { timestamps: { createdAt: true, updatedAt: false } });
 messageSchema.index({ conversationId: 1, createdAt: -1 });
-messageSchema.index({ senderId: 1 });
-messageSchema.index({ receiverId: 1 });
 exports.Conversation = mongoose_1.default.models.Conversation || mongoose_1.default.model('Conversation', conversationSchema);
 exports.Message = mongoose_1.default.models.Message || mongoose_1.default.model('Message', messageSchema);

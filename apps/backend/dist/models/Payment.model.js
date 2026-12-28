@@ -45,12 +45,11 @@ const paymentSchema = new mongoose_1.Schema({
     type: { type: String, enum: ['subscription', 'prize', 'withdrawal'], required: true },
     amount: { type: Number, required: true },
     currency: { type: String, default: 'INR' },
-    status: { type: String, enum: ['pending', 'success', 'failed', 'refunded'], default: 'pending' },
+    status: { type: String, enum: ['pending', 'success', 'failed', 'refunded', 'funded', 'held', 'released'], default: 'pending' },
     gateway: { type: String, enum: ['razorpay', 'stripe'], required: true },
     gatewayOrderId: { type: String },
     gatewayPaymentId: { type: String },
     gatewaySignature: { type: String },
     metadata: { type: Map, of: mongoose_1.Schema.Types.Mixed, default: {} }
 }, { timestamps: { createdAt: true, updatedAt: false } });
-paymentSchema.index({ userId: 1 });
 exports.Payment = mongoose_1.default.models.Payment || mongoose_1.default.model('Payment', paymentSchema);

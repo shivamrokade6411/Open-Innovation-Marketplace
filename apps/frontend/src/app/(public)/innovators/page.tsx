@@ -41,8 +41,7 @@ export default function InnovatorsPage(): JSX.Element {
   const { data: serverData, isLoading } = useQuery<InnovatorEntry[]>({
     queryKey: ['leaderboard'], // Reuses leaderboard query cache
     queryFn: async () => {
-      const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL ?? 'http://localhost:5000';
-      const res = await fetch(`${backendUrl}/api/leaderboard`);
+      const res = await fetch('/api/leaderboard');
       if (!res.ok) throw new Error('Failed to fetch');
       const json = await res.json() as { success: boolean; data: any[] };
       return json.data.map((item) => ({

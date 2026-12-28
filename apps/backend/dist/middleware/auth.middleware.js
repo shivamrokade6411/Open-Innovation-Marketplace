@@ -60,12 +60,13 @@ function extractBearerToken(header) {
  * @throws Unauthorized error when the token is missing or invalid.
  */
 function authenticateJWT(req, res, next) {
-    const token = extractBearerToken(req.headers.authorization);
+    const token = extractBearerToken(req.headers.authorization) || req.cookies?.accessToken;
     if (!token) {
         return next((0, errorHandler_middleware_1.unauthorized)('Authentication required'));
     }
     try {
-        req.user = (0, jwt_utils_1.verifyAccessToken)(token);
+        const decoded = (0, jwt_utils_1.verifyAccessToken)(token);
+        req.user = { ...decoded, id: decoded.userId };
         return next();
     }
     catch (error) {
@@ -84,12 +85,13 @@ function authenticateJWT(req, res, next) {
  * @throws Never throws directly; forwards token errors when present.
  */
 function optionalAuth(req, res, next) {
-    const token = extractBearerToken(req.headers.authorization);
+    const token = extractBearerToken(req.headers.authorization) || req.cookies?.accessToken;
     if (!token) {
         return next();
     }
     try {
-        req.user = (0, jwt_utils_1.verifyAccessToken)(token);
+        const decoded = (0, jwt_utils_1.verifyAccessToken)(token);
+        req.user = { ...decoded, id: decoded.userId };
         return next();
     }
     catch {

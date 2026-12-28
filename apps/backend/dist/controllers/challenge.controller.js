@@ -4,6 +4,9 @@
  * Author: Copilot
  * Date: 2026-06-28
  */
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.createChallenge = createChallenge;
 exports.getChallenges = getChallenges;
@@ -14,6 +17,7 @@ exports.publishChallenge = publishChallenge;
 exports.getChallengeSubmissions = getChallengeSubmissions;
 exports.getMyPostedChallenges = getMyPostedChallenges;
 exports.getChallengeAnalytics = getChallengeAnalytics;
+const mongoose_1 = __importDefault(require("mongoose"));
 const zod_1 = require("zod");
 const Challenge_model_1 = require("../models/Challenge.model");
 const Submission_model_1 = require("../models/Submission.model");
@@ -24,39 +28,87 @@ const errorHandler_middleware_1 = require("../middleware/errorHandler.middleware
 const challenge_validator_1 = require("../validators/challenge.validator");
 const challengeQuerySchema = zod_1.z.object({
     category: zod_1.z.string().optional(),
-    difficulty: zod_1.z.enum(['easy', 'medium', 'hard', 'expert']).optional(),
-    status: zod_1.z.enum(['draft', 'active', 'review', 'completed', 'cancelled']).optional(),
+    difficulty: zod_1.z.string().optional(),
+    status: zod_1.z.string().optional(),
     prizeMin: zod_1.z.coerce.number().optional(),
     prizeMax: zod_1.z.coerce.number().optional(),
     deadlineBefore: zod_1.z.string().optional(),
     techStack: zod_1.z.string().optional(),
     remoteOnly: zod_1.z.coerce.boolean().optional(),
     search: zod_1.z.string().optional(),
-    sortBy: zod_1.z.enum(['newest', 'prize', 'deadline', 'popularity']).optional(),
+    sortBy: zod_1.z.enum(['newest', 'prize', 'deadline', 'popularity', 'participants']).optional(),
     page: zod_1.z.coerce.number().optional(),
-    limit: zod_1.z.coerce.number().optional()
+    limit: zod_1.z.coerce.number().optional(),
+    industry: zod_1.z.string().optional(),
+    company: zod_1.z.string().optional(),
+    skill: zod_1.z.string().optional()
 });
-function buildChallengeFilter(query) {
+async function buildChallengeFilter(query) {
     const filter = {};
     if (query.category)
         filter.category = query.category;
-    if (query.difficulty)
-        filter.difficulty = query.difficulty;
+    if (query.difficulty) {
+        const diffs = query.difficulty.split(',').map((entry) => entry.trim());
+        filter.difficulty = { $in: diffs };
+    }
     if (query.status)
         filter.status = query.status;
     if (query.deadlineBefore)
         filter.deadline = { $lte: new Date(query.deadlineBefore) };
     if (query.remoteOnly)
         filter.isRemote = true;
-    if (query.search)
-        filter.$text = { $search: query.search };
     if (query.techStack)
         filter.techStack = { $in: query.techStack.split(',').map((entry) => entry.trim()) };
+    if (query.skill)
+        filter.techStack = { $in: query.skill.split(',').map((entry) => entry.trim()) };
     if (query.prizeMin !== undefined || query.prizeMax !== undefined) {
         filter['prizes.total'] = {
             ...(query.prizeMin !== undefined ? { $gte: query.prizeMin } : {}),
             ...(query.prizeMax !== undefined ? { $lte: query.prizeMax } : {})
         };
+    }
+    // Handle company/industry filter queries
+    let matchingCompanyIds = [];
+    let filterByCompany = false;
+    if (query.industry) {
+        const companies = await Company_model_1.Company.find({ industry: { $regex: query.industry, $options: 'i' } }).select('_id').lean();
+        matchingCompanyIds = companies.map((c) => c._id);
+        filterByCompany = true;
+    }
+    if (query.company) {
+        const mongoose = require('mongoose');
+        const isId = mongoose.Types.ObjectId.isValid(query.company);
+        const companies = await Company_model_1.Company.find(isId
+            ? { _id: query.company }
+            : { companyName: { $regex: query.company, $options: 'i' } }).select('_id').lean();
+        const ids = companies.map((c) => c._id);
+        if (filterByCompany) {
+            matchingCompanyIds = matchingCompanyIds.filter((id) => ids.some((companyId) => String(companyId) === String(id)));
+        }
+        else {
+            matchingCompanyIds = ids;
+            filterByCompany = true;
+        }
+    }
+    if (filterByCompany) {
+        filter.companyId = { $in: matchingCompanyIds };
+    }
+    // Handle full-text search by title, description, tags, skills, company name, industry
+    if (query.search) {
+        const companiesMatchingSearch = await Company_model_1.Company.find({
+            $or: [
+                { companyName: { $regex: query.search, $options: 'i' } },
+                { industry: { $regex: query.search, $options: 'i' } }
+            ]
+        }).select('_id').lean();
+        const searchCompanyIds = companiesMatchingSearch.map((c) => c._id);
+        filter.$or = [
+            { title: { $regex: query.search, $options: 'i' } },
+            { description: { $regex: query.search, $options: 'i' } },
+            { tags: { $regex: query.search, $options: 'i' } },
+            { techStack: { $regex: query.search, $options: 'i' } },
+            ...(searchCompanyIds.length > 0 ? [{ companyId: { $in: searchCompanyIds } }] : [])
+        ];
     }
     return filter;
 }
@@ -124,17 +176,34 @@ async function getChallenges(req, res) {
             res.status(200).json(JSON.parse(cached));
             return;
         }
-        const filter = buildChallengeFilter(query);
+        const filter = await buildChallengeFilter(query);
         const sortMap = {
             newest: { createdAt: -1 },
             prize: { 'prizes.total': -1 },
             deadline: { deadline: 1 },
-            popularity: { views: -1 }
+            popularity: { views: -1 },
+            participants: { currentParticipants: -1 }
         };
         const page = query.page ?? 1;
         const limit = query.limit ?? 12;
-        const data = await Challenge_model_1.Challenge.find(filter).sort(sortMap[query.sortBy ?? 'newest']).skip((page - 1) * limit).limit(limit).lean();
-        const response = { success: true, message: 'Challenges loaded', data, meta: { page, limit, hasMore: data.length === limit } };
+        const total = await Challenge_model_1.Challenge.countDocuments(filter);
+        const data = await Challenge_model_1.Challenge.find(filter)
+            .populate('companyId', 'companyName logo slug description size location website')
+            .sort(sortMap[query.sortBy ?? 'newest'])
+            .skip((page - 1) * limit)
+            .limit(limit)
+            .lean();
+        const response = {
+            success: true,
+            message: 'Challenges loaded',
+            data,
+            meta: {
+                page,
+                limit,
+                total,
+                hasMore: page * limit < total
+            }
+        };
         await redis_1.redisClient.set(cacheKey, JSON.stringify(response), { EX: 300 });
         res.status(200).json(response);
     }
@@ -150,11 +219,18 @@ async function getChallenges(req, res) {
  * @throws AppError when the challenge is missing.
  */
 async function getChallengeById(req, res) {
-    const challenge = await Challenge_model_1.Challenge.findById(req.params.id).lean();
+    const isMongoId = mongoose_1.default.isValidObjectId(req.params.id);
+    const titleSearch = req.params.id.replace(/-/g, ' ');
+    const filter = isMongoId
+        ? { _id: req.params.id }
+        : { title: new RegExp(`^${titleSearch}$`, 'i') };
+    const challenge = await Challenge_model_1.Challenge.findOne(filter)
+        .populate('companyId', 'companyName logo slug description size location website')
+        .lean();
     if (!challenge) {
         throw new errorHandler_middleware_1.AppError('Challenge not found', 404, 'CHALLENGE_NOT_FOUND');
     }
-    await Challenge_model_1.Challenge.findByIdAndUpdate(req.params.id, { $inc: { views: 1 } });
+    await Challenge_model_1.Challenge.findByIdAndUpdate(challenge._id, { $inc: { views: 1 } });
     res.status(200).json({ success: true, message: 'Challenge loaded', data: challenge });
 }
 /**

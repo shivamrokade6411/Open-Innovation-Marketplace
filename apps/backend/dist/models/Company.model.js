@@ -43,6 +43,7 @@ const mongoose_1 = __importStar(require("mongoose"));
 const companySchema = new mongoose_1.Schema({
     userId: { type: mongoose_1.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     companyName: { type: String, required: true, trim: true },
+    slug: { type: String, unique: true, sparse: true, trim: true, index: true },
     logo: { type: String },
     description: { type: String },
     industry: { type: String, index: true },
@@ -57,7 +58,4 @@ const companySchema = new mongoose_1.Schema({
     subscriptionExpiry: { type: Date },
     socialLinks: { type: Map, of: String, default: {} }
 }, { timestamps: true });
-companySchema.index({ userId: 1 });
-companySchema.index({ verificationStatus: 1 });
-companySchema.index({ industry: 1 });
 exports.Company = mongoose_1.default.models.Company || mongoose_1.default.model('Company', companySchema);

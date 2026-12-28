@@ -94,7 +94,7 @@ async function analyzeResume(resumeText) {
  * @throws Error When matching fails.
  */
 async function matchSkills(userProfile, challenge) {
-    const missingSkills = challenge.techStack.filter((skill) => !userProfile.skills.includes(skill));
+    const missingSkills = challenge.techStack.filter((skill) => !(userProfile.skills || []).includes(skill));
     const matchPercentage = clampScore(((challenge.techStack.length - missingSkills.length) / Math.max(challenge.techStack.length, 1)) * 100);
     return { matchPercentage, missingSkills };
 }

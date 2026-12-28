@@ -51,17 +51,12 @@ const userSchema = new mongoose_1.Schema({
     passwordHash: { type: String, required: true, select: false },
     role: { type: String, enum: ['admin', 'company', 'innovator'], required: true, default: 'innovator' },
     avatar: { type: String },
-    bio: { type: String },
-    skills: { type: [String], default: [] },
-    github: { type: String },
-    linkedin: { type: String },
-    portfolioUrl: { type: String },
     innovationScore: { type: Number, default: 0, index: true },
     isVerified: { type: Boolean, default: false },
     isActive: { type: Boolean, default: true },
+    verificationToken: { type: String, select: false },
     refreshTokens: { type: [String], default: [] }
 }, { timestamps: true });
-userSchema.index({ email: 1 }, { unique: true });
 userSchema.index({ role: 1 });
 userSchema.index({ innovationScore: -1 });
 userSchema.pre('save', async function hashPassword(next) {

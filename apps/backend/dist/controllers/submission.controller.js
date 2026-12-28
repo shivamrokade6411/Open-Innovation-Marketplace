@@ -12,6 +12,8 @@ exports.reviewSubmission = reviewSubmission;
 exports.shortlistSubmission = shortlistSubmission;
 exports.selectWinner = selectWinner;
 exports.getMySubmissions = getMySubmissions;
+exports.getSubmissionsByChallenge = getSubmissionsByChallenge;
+exports.getLiveSubmissionStats = getLiveSubmissionStats;
 const Submission_model_1 = require("../models/Submission.model");
 const Challenge_model_1 = require("../models/Challenge.model");
 const cloudinary_service_1 = require("../services/cloudinary.service");
@@ -50,10 +52,25 @@ async function createSubmission(req, res) {
             throw new errorHandler_middleware_1.AppError('Duplicate submission', 409, 'DUPLICATE_SUBMISSION');
         }
         const files = req.files;
-        const pdf = files?.find((file) => file.mimetype === 'application/pdf');
-        const video = files?.find((file) => file.mimetype.startsWith('video/'));
-        const image = files?.find((file) => file.mimetype.startsWith('image/'));
-        const code = files?.find((file) => file.originalname.endsWith('.zip'));
+        let pdf;
+        let video;
+        let image;
+        let code;
+        if (files) {
+            if (Array.isArray(files)) {
+                pdf = files.find((file) => file.mimetype === 'application/pdf');
+                video = files.find((file) => file.mimetype.startsWith('video/'));
+                image = files.find((file) => file.mimetype.startsWith('image/'));
+                code = files.find((file) => file.originalname.endsWith('.zip'));
+            }
+            else {
+                const filesMap = files;
+                pdf = filesMap.pdf?.[0];
+                video = filesMap.video?.[0];
+                image = filesMap.image?.[0];
+                code = filesMap.code?.[0];
+            }
+        }
         const pdfUrl = pdf ? await (0, cloudinary_service_1.uploadPDF)(pdf.buffer, pdf.originalname) : undefined;
         const videoUrl = video ? await (0, cloudinary_service_1.uploadVideo)(video.buffer, video.originalname) : undefined;
         const imageUrl = image ? await (0, cloudinary_service_1.uploadImage)(image.buffer, image.originalname) : undefined;
@@ -77,6 +94,7 @@ async function createSubmission(req, res) {
             updatedAt: new Date()
         });
         await aiProcessingQueue_1.aiProcessingQueue.add('analyze_submission', { submissionId: String(submission._id) });
+        await Challenge_model_1.Challenge.findByIdAndUpdate(payload.challengeId, { $inc: { submissionsCount: 1 } });
         await (0, notification_service_1.createNotification)(String(challenge.companyId), 'submission', { title: 'New submission', body: `${payload.title} has been submitted.` });
         res.status(201).json({ success: true, message: 'Submission created', data: submission.toObject() });
     }
@@ -183,4 +201,77 @@ async function getMySubmissions(req, res) {
     }
     const submissions = await Submission_model_1.Submission.find({ userId: req.user.userId }).lean();
     res.status(200).json({ success: true, message: 'Submissions loaded', data: submissions });
+}
+/**
+ * Get submissions for a challenge (paginated, for tracker).
+ * @param req The incoming request with challengeId, page, limit, and optional status filter.
+ * @param res The outgoing response.
+ * @returns Promise resolving to paginated submissions.
+ */
+async function getSubmissionsByChallenge(req, res) {
+    const challengeId = req.params.challengeId;
+    const page = Math.max(1, Number(req.query.page ?? 1));
+    const limit = Math.min(50, Math.max(1, Number(req.query.limit ?? 10)));
+    const status = req.query.status?.split(',').filter(Boolean);
+    const query = { challengeId };
+    if (status && status.length > 0) {
+        query.status = { $in: status };
+    }
+    const skip = (page - 1) * limit;
+    const [submissions, total] = await Promise.all([
+        Submission_model_1.Submission.find(query)
+            .select('_id title status userId challengeId updatedAt score aiScore sandboxUrl githubUrl')
+            .skip(skip)
+            .limit(limit)
+            .sort({ updatedAt: -1 })
+            .populate('userId', 'name email avatar'),
+        Submission_model_1.Submission.countDocuments(query)
+    ]);
+    res.status(200).json({
+        success: true,
+        message: 'Submissions loaded',
+        data: {
+            submissions,
+            pagination: {
+                page,
+                limit,
+                total,
+                pages: Math.ceil(total / limit)
+            }
+        }
+    });
+}
+/**
+ * Get live submission statistics for a challenge (for dashboard badges).
+ * @param req The incoming request with challengeId.
+ * @param res The outgoing response.
+ * @returns Promise resolving to count breakdown by status.
+ */
+async function getLiveSubmissionStats(req, res) {
+    const challengeId = req.params.challengeId;
+    const [totalSubmissions, draftCount, reviewCount, prototypeCount, acceptedCount, rejectedCount] = await Promise.all([
+        Submission_model_1.Submission.countDocuments({ challengeId }),
+        Submission_model_1.Submission.countDocuments({ challengeId, status: 'submitted' }),
+        Submission_model_1.Submission.countDocuments({ challengeId, status: 'underReview' }),
+        Submission_model_1.Submission.countDocuments({ challengeId, status: 'shortlisted' }),
+        Submission_model_1.Submission.countDocuments({ challengeId, status: 'winner' }),
+        Submission_model_1.Submission.countDocuments({ challengeId, status: 'rejected' })
+    ]);
+    res.status(200).json({
+        success: true,
+        message: 'Live stats loaded',
+        data: {
+            challengeId,
+            totalSubmissions,
+            byStatus: {
+                draft: draftCount,
+                inReview: reviewCount,
+                prototypeTest: prototypeCount,
+                accepted: acceptedCount,
+                rejected: rejectedCount
+            },
+            liveCount: draftCount + reviewCount,
+            timestamp: new Date()
+        }
+    });
 }
