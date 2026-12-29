@@ -6,11 +6,12 @@ import { Star, MessageSquare, Send, Loader, AlertCircle, CheckCircle } from 'luc
 import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
 import { Badge } from '../ui/Badge';
-import io from 'socket.io-client';
+import { useSocket } from '../../hooks/useSocket';
+import { api } from '../../services/api';
 
 interface Feedback {
   _id: string;
-  mentorId: { name: string; email: string; avatar?: string };
+  mentorId: { name: string; avatar?: string };
   strengths: string[];
   improvements: string[];
   nextSteps: string[];
@@ -42,7 +43,7 @@ export default function FeedbackPanel({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [replyingTo, setReplyingTo] = useState<string | null>(null);
-  const [socket, setSocket] = useState<any>(null);
+  const socket = useSocket('/feedback', Boolean(submissionId));
   
   // Form state
   const [formData, setFormData] = useState({
@@ -53,38 +54,33 @@ export default function FeedbackPanel({
     comments: ''
   });
 
-  // Initialize socket connection
+  // Initialize authenticated socket subscription
   useEffect(() => {
-    const newSocket = io(undefined, {
-      path: '/socket.io',
-      transports: ['websocket', 'polling']
-    });
-
-    newSocket.emit('join-submission', submissionId);
-    newSocket.on('feedback-added', (data) => {
-      if (data.submissionId === submissionId) {
-        fetchFeedback();
+    if (!socket || !submissionId) return;
+    socket.emit('subscribe-submission', submissionId);
+    const handleAdded = (data: { submissionId?: string }) => {
+      if (data?.submissionId === submissionId) {
+        void fetchFeedback();
       }
-    });
-
-    setSocket(newSocket);
-    return () => {
-      newSocket.emit('leave-submission', submissionId);
-      newSocket.disconnect();
     };
-  }, [submissionId]);
+    socket.on('feedback-added', handleAdded);
+    socket.on('feedback-updated', handleAdded);
+    return () => {
+      socket.emit('unsubscribe-submission', submissionId);
+      socket.off('feedback-added', handleAdded);
+      socket.off('feedback-updated', handleAdded);
+    };
+  }, [socket, submissionId]);
 
   // Fetch feedback
   const fetchFeedback = async () => {
     try {
       setLoading(true);
-      const response = await fetch(`/api/submissions/${submissionId}/feedback?parentOnly=true`);
-      if (!response.ok) throw new Error('Failed to fetch feedback');
-      const data = await response.json();
-      setFeedback(data.data || []);
+      const response = await api.get(`/api/submissions/${submissionId}/feedback?parentOnly=true`);
+      setFeedback(response.data?.data || []);
       setError(null);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load feedback');
+    } catch (err: any) {
+      setError(err?.response?.data?.message ?? 'Failed to load feedback');
     } finally {
       setLoading(false);
     }
@@ -367,7 +363,6 @@ function FeedbackThread({
         <div className="flex items-start justify-between mb-3">
           <div>
             <p className="font-semibold text-white">{feedback.mentorId.name}</p>
-            <p className="text-xs text-slate-400">{feedback.mentorId.email}</p>
           </div>
           <div className="flex items-center gap-1">
             {[...Array(5)].map((_, i) => (
@@ -469,7 +464,6 @@ function FeedbackReply({ feedback }: { feedback: Feedback }) {
       <div className="flex items-start justify-between mb-2">
         <div>
           <p className="font-medium text-sm text-slate-300">{feedback.mentorId.name}</p>
-          <p className="text-xs text-slate-500">{feedback.mentorId.email}</p>
         </div>
         <span className="text-xs text-slate-500">
           {new Date(feedback.createdAt).toLocaleString()}

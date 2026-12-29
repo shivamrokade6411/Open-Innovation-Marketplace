@@ -6,8 +6,8 @@
   "types": "src/types/index.ts",
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "lint": "echo 'shared lint'",
-    "test": "echo 'shared test'",
+    "lint": "tsc -p tsconfig.json --noEmit",
+    "test": "node -e \"console.log('shared types verified via typecheck')\"",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   }
 }

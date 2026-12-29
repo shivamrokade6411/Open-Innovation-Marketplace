@@ -1,54 +1,55 @@
 /*
- * Purpose: Notification socket namespace and push helpers.
- * Author: Copilot
- * Date: 2026-06-28
+ * Purpose: Authenticated real-time notification Socket.io namespace.
  */
 
-import type { Server, Socket } from 'socket.io';
+import mongoose from 'mongoose';
+import type { Server } from 'socket.io';
 import { Notification } from '../models/Notification.model';
+import { authenticateSocket } from './socketAuth';
 
 let notificationNamespace: ReturnType<Server['of']> | null = null;
 
-/**
- * Emit an event to a specific user room.
- * @param userId Target user identifier.
- * @param event Event name.
- * @param data Event payload.
- * @returns void
- * @throws Never throws directly.
- */
-export function emitToUser(userId: string, event: string, data: unknown): void {
-  notificationNamespace?.to(userId).emit(event, data);
+export function emitNotificationToUser(userId: string, notification: unknown): void {
+  notificationNamespace?.to(`user:${userId}`).emit('new_notification', notification);
 }
 
-/**
- * Register the notification namespace.
- * @param io Socket.io server instance.
- * @returns The configured namespace.
- * @throws Error When the namespace cannot be created.
- */
-export function registerNotificationNamespace(io: Server): ReturnType<Server['of']> {
+export function emitToUser(userId: string, event: string, payload: unknown): void {
+  notificationNamespace?.to(`user:${userId}`).emit(event, payload);
+}
+
+export function registerNotificationNamespace(io: Server): void {
   const namespace = io.of('/notifications');
   notificationNamespace = namespace;
+  namespace.use(authenticateSocket);
 
-  namespace.on('connection', async (socket: Socket) => {
-    const userId = String(socket.handshake.auth?.userId ?? '');
-    if (userId) {
-      socket.join(userId);
-      const missedNotifications = await Notification.find({ userId, isRead: false }).sort({ createdAt: -1 }).limit(20).lean();
-      socket.emit('bulk_read', missedNotifications);
+  namespace.on('connection', async (socket) => {
+    const userId = String(socket.data.userId ?? '');
+    await socket.join(`user:${userId}`);
+
+    try {
+      const unread = await Notification.find({ userId, isRead: false }).sort({ createdAt: -1 }).limit(20).lean();
+      socket.emit('unread_notifications', unread);
+    } catch {
+      // Ignore transient query errors on connect
     }
 
-    socket.on('notification_read', async (notificationId: string) => {
-      await Notification.findByIdAndUpdate(notificationId, { isRead: true });
-      socket.emit('notification_read', { notificationId });
+    socket.on('mark_notification_read', async (notificationId: string) => {
+      try {
+        if (!mongoose.isValidObjectId(notificationId)) return;
+        await Notification.findOneAndUpdate({ _id: notificationId, userId }, { isRead: true });
+        socket.emit('notification_read', { notificationId });
+      } catch {
+        // Ignore
+      }
     });
 
-    socket.on('bulk_read', async () => {
-      await Notification.updateMany({ userId }, { isRead: true });
-      socket.emit('bulk_read', { success: true });
+    socket.on('mark_all_read', async () => {
+      try {
+        await Notification.updateMany({ userId, isRead: false }, { isRead: true });
+        socket.emit('bulk_read', { success: true });
+      } catch {
+        // Ignore
+      }
     });
   });
-
-  return namespace;
 }

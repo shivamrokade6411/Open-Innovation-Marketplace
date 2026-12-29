@@ -42,10 +42,10 @@ exports.Certificate = void 0;
 const mongoose_1 = __importStar(require("mongoose"));
 const certificateSchema = new mongoose_1.Schema({
     userId: { type: mongoose_1.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
-    challengeId: { type: mongoose_1.Schema.Types.ObjectId, ref: 'Challenge', required: true },
-    submissionId: { type: mongoose_1.Schema.Types.ObjectId, ref: 'Submission', required: true },
+    challengeId: { type: mongoose_1.Schema.Types.ObjectId, ref: 'Challenge', required: true, index: true },
+    submissionId: { type: mongoose_1.Schema.Types.ObjectId, ref: 'Submission', required: true, unique: true },
     certificateNumber: { type: String, required: true, unique: true },
-    hash: { type: String, required: true, unique: true, index: true },
+    hash: { type: String, required: true, unique: true },
     type: { type: String, enum: ['winner', 'participant', 'finalist'], required: true },
     issueDate: { type: Date, default: Date.now },
     qrCode: { type: String, required: true },
@@ -56,5 +56,5 @@ const certificateSchema = new mongoose_1.Schema({
     txRef: { type: String, default: null },
     metadata: { type: Map, of: mongoose_1.Schema.Types.Mixed, default: {} },
     isRevoked: { type: Boolean, default: false }
-}, { timestamps: { createdAt: true, updatedAt: false } });
+}, { timestamps: true });
 exports.Certificate = mongoose_1.default.models.Certificate || mongoose_1.default.model('Certificate', certificateSchema);

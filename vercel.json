@@ -2,5 +2,5 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nextjs",
   "installCommand": "corepack enable && pnpm install",
-  "buildCommand": "pnpm --filter @oim/shared build && pnpm --filter frontend exec prisma generate && pnpm --filter frontend build"
+  "buildCommand": "pnpm --filter @oim/shared build && pnpm --filter frontend build"
 }

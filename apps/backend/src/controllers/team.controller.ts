@@ -290,17 +290,24 @@ export async function updateTeam(req: Request, res: Response): Promise<void> {
 }
 
 export async function getTeamDetails(req: Request, res: Response): Promise<void> {
+  if (!req.user) {
+    throw unauthorized('Authentication required');
+  }
   const { teamId } = req.params;
 
   const team = await Team.findById(teamId)
-    .populate('members.userId', 'name email avatar')
+    .populate('members.userId', 'name avatar')
     .lean();
 
   if (!team || team.status === 'disbanded') {
     throw new AppError('Team not found', 404, 'TEAM_NOT_FOUND');
   }
 
-  res.status(200).json({ success: true, message: 'Team loaded', data: team });
+  const isMember = team.members.some((m: any) => String(m.userId?._id ?? m.userId) === req.user?.userId);
+  const isAdmin = req.user.role === 'admin';
+  const payload = isMember || isAdmin ? team : { ...team, inviteCode: undefined };
+
+  res.status(200).json({ success: true, message: 'Team loaded', data: payload });
 }
 
 export async function getMyInvitations(req: Request, res: Response): Promise<void> {

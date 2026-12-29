@@ -1,8 +1,6 @@
 "use strict";
 /*
- * Purpose: Challenge management controller.
- * Author: Copilot
- * Date: 2026-06-28
+ * Purpose: Challenge management controller with ownership checks, safe regex, cache invalidation, and real analytics.
  */
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
@@ -14,319 +12,441 @@ exports.getChallengeById = getChallengeById;
 exports.updateChallenge = updateChallenge;
 exports.deleteChallenge = deleteChallenge;
 exports.publishChallenge = publishChallenge;
+exports.closeChallenge = closeChallenge;
 exports.getChallengeSubmissions = getChallengeSubmissions;
 exports.getMyPostedChallenges = getMyPostedChallenges;
 exports.getChallengeAnalytics = getChallengeAnalytics;
+const crypto_1 = __importDefault(require("crypto"));
 const mongoose_1 = __importDefault(require("mongoose"));
 const zod_1 = require("zod");
 const Challenge_model_1 = require("../models/Challenge.model");
 const Submission_model_1 = require("../models/Submission.model");
 const Company_model_1 = require("../models/Company.model");
 const redis_1 = require("../config/redis");
-const aiProcessingQueue_1 = require("../jobs/aiProcessingQueue");
 const errorHandler_middleware_1 = require("../middleware/errorHandler.middleware");
 const challenge_validator_1 = require("../validators/challenge.validator");
+const security_utils_1 = require("../utils/security.utils");
 const challengeQuerySchema = zod_1.z.object({
-    category: zod_1.z.string().optional(),
-    difficulty: zod_1.z.string().optional(),
-    status: zod_1.z.string().optional(),
-    prizeMin: zod_1.z.coerce.number().optional(),
-    prizeMax: zod_1.z.coerce.number().optional(),
+    category: zod_1.z.string().trim().max(60).optional(),
+    difficulty: zod_1.z.string().trim().max(100).optional(),
+    status: zod_1.z.enum(['draft', 'active', 'review', 'completed', 'cancelled', 'all']).optional(),
+    prizeMin: zod_1.z.coerce.number().nonnegative().optional(),
+    prizeMax: zod_1.z.coerce.number().nonnegative().optional(),
     deadlineBefore: zod_1.z.string().optional(),
-    techStack: zod_1.z.string().optional(),
+    deadlineAfter: zod_1.z.string().optional(),
+    techStack: zod_1.z.string().trim().max(300).optional(),
     remoteOnly: zod_1.z.coerce.boolean().optional(),
-    search: zod_1.z.string().optional(),
+    search: zod_1.z.string().trim().max(120).optional(),
     sortBy: zod_1.z.enum(['newest', 'prize', 'deadline', 'popularity', 'participants']).optional(),
     page: zod_1.z.coerce.number().optional(),
     limit: zod_1.z.coerce.number().optional(),
-    industry: zod_1.z.string().optional(),
-    company: zod_1.z.string().optional(),
-    skill: zod_1.z.string().optional()
+    industry: zod_1.z.string().trim().max(80).optional(),
+    company: zod_1.z.string().trim().max(120).optional(),
+    skill: zod_1.z.string().trim().max(300).optional()
 });
-async function buildChallengeFilter(query) {
-    const filter = {};
-    if (query.category)
-        filter.category = query.category;
-    if (query.difficulty) {
-        const diffs = query.difficulty.split(',').map((entry) => entry.trim());
-        filter.difficulty = { $in: diffs };
+function slugifyTitle(title) {
+    const base = title
+        .toLowerCase()
+        .trim()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 64);
+    const suffix = crypto_1.default.randomBytes(3).toString('hex');
+    return `${base || 'challenge'}-${suffix}`;
+}
+async function invalidateChallengeCaches() {
+    await (0, redis_1.safeCacheDelPattern)('challenges:*');
+}
+async function assertChallengeOwnerOrAdmin(challengeId, req) {
+    if (!req.user) {
+        throw (0, errorHandler_middleware_1.unauthorized)('Authentication required');
     }
-    if (query.status)
-        filter.status = query.status;
-    if (query.deadlineBefore)
-        filter.deadline = { $lte: new Date(query.deadlineBefore) };
+    if (!mongoose_1.default.isValidObjectId(challengeId)) {
+        throw (0, errorHandler_middleware_1.validationError)('Invalid challenge ID');
+    }
+    const challenge = await Challenge_model_1.Challenge.findById(challengeId);
+    if (!challenge) {
+        throw (0, errorHandler_middleware_1.notFound)('Challenge not found');
+    }
+    if (req.user.role === 'admin') {
+        return challenge;
+    }
+    const company = await Company_model_1.Company.findOne({ userId: req.user.userId }).select('_id').lean();
+    if (!company || String(challenge.companyId) !== String(company._id)) {
+        throw (0, errorHandler_middleware_1.forbidden)('You do not have permission to manage this challenge');
+    }
+    return challenge;
+}
+async function buildChallengeFilter(query, isAdmin) {
+    const filter = {};
+    if (query.category && query.category !== 'all') {
+        filter.category = (0, security_utils_1.safeRegex)(query.category, 60);
+    }
+    if (query.difficulty && query.difficulty !== 'all') {
+        const diffs = query.difficulty
+            .split(',')
+            .map((entry) => entry.trim())
+            .filter((entry) => ['easy', 'medium', 'hard', 'expert'].includes(entry));
+        if (diffs.length > 0)
+            filter.difficulty = { $in: diffs };
+    }
+    // Only admins may list draft/cancelled challenges via public filter
+    if (query.status === 'all') {
+        if (!isAdmin) {
+            filter.status = { $in: ['active', 'review', 'completed'] };
+        }
+    }
+    else if (query.status) {
+        if (!isAdmin && (query.status === 'draft' || query.status === 'cancelled')) {
+            filter.status = { $in: ['active', 'review', 'completed'] };
+        }
+        else {
+            filter.status = query.status;
+        }
+    }
+    else if (!isAdmin) {
+        filter.status = { $in: ['active', 'review', 'completed'] };
+    }
+    if (query.deadlineBefore || query.deadlineAfter) {
+        const deadlineFilter = {};
+        if (query.deadlineBefore && !Number.isNaN(Date.parse(query.deadlineBefore))) {
+            deadlineFilter.$lte = new Date(query.deadlineBefore);
+        }
+        if (query.deadlineAfter && !Number.isNaN(Date.parse(query.deadlineAfter))) {
+            deadlineFilter.$gte = new Date(query.deadlineAfter);
+        }
+        if (Object.keys(deadlineFilter).length > 0)
+            filter.deadline = deadlineFilter;
+    }
     if (query.remoteOnly)
         filter.isRemote = true;
-    if (query.techStack)
-        filter.techStack = { $in: query.techStack.split(',').map((entry) => entry.trim()) };
-    if (query.skill)
-        filter.techStack = { $in: query.skill.split(',').map((entry) => entry.trim()) };
+    const skillFilters = [query.techStack, query.skill]
+        .filter(Boolean)
+        .flatMap((raw) => String(raw).split(',').map((s) => s.trim()).filter(Boolean))
+        .slice(0, 15);
+    if (skillFilters.length > 0) {
+        filter.techStack = { $in: skillFilters.map((s) => (0, security_utils_1.safeRegex)(s, 60)) };
+    }
     if (query.prizeMin !== undefined || query.prizeMax !== undefined) {
         filter['prizes.total'] = {
             ...(query.prizeMin !== undefined ? { $gte: query.prizeMin } : {}),
             ...(query.prizeMax !== undefined ? { $lte: query.prizeMax } : {})
         };
     }
-    // Handle company/industry filter queries
     let matchingCompanyIds = [];
     let filterByCompany = false;
-    if (query.industry) {
-        const companies = await Company_model_1.Company.find({ industry: { $regex: query.industry, $options: 'i' } }).select('_id').lean();
+    if (query.industry && query.industry !== 'all') {
+        const industryRegex = (0, security_utils_1.safeRegex)(query.industry, 80);
+        const companies = await Company_model_1.Company.find({ industry: industryRegex }).select('_id').lean();
         matchingCompanyIds = companies.map((c) => c._id);
         filterByCompany = true;
+        filter.$and = [
+            ...(filter.$and ?? []),
+            {
+                $or: [
+                    { industry: industryRegex },
+                    ...(matchingCompanyIds.length > 0 ? [{ companyId: { $in: matchingCompanyIds } }] : [])
+                ]
+            }
+        ];
     }
     if (query.company) {
-        const mongoose = require('mongoose');
-        const isId = mongoose.Types.ObjectId.isValid(query.company);
-        const companies = await Company_model_1.Company.find(isId
-            ? { _id: query.company }
-            : { companyName: { $regex: query.company, $options: 'i' } }).select('_id').lean();
+        const isId = mongoose_1.default.isValidObjectId(query.company);
+        const companies = await Company_model_1.Company.find(isId ? { _id: query.company } : { companyName: (0, security_utils_1.safeRegex)(query.company, 100) })
+            .select('_id')
+            .lean();
         const ids = companies.map((c) => c._id);
         if (filterByCompany) {
-            matchingCompanyIds = matchingCompanyIds.filter((id) => ids.some((companyId) => String(companyId) === String(id)));
+            const intersection = matchingCompanyIds.filter((id) => ids.some((cid) => String(cid) === String(id)));
+            filter.companyId = { $in: intersection };
         }
         else {
-            matchingCompanyIds = ids;
-            filterByCompany = true;
+            filter.companyId = { $in: ids };
         }
     }
-    if (filterByCompany) {
-        filter.companyId = { $in: matchingCompanyIds };
-    }
-    // Handle full-text search by title, description, tags, skills, company name, industry
     if (query.search) {
+        const searchRegex = (0, security_utils_1.safeRegex)(query.search, 120);
         const companiesMatchingSearch = await Company_model_1.Company.find({
-            $or: [
-                { companyName: { $regex: query.search, $options: 'i' } },
-                { industry: { $regex: query.search, $options: 'i' } }
-            ]
-        }).select('_id').lean();
+            $or: [{ companyName: searchRegex }, { industry: searchRegex }]
+        })
+            .select('_id')
+            .lean();
         const searchCompanyIds = companiesMatchingSearch.map((c) => c._id);
-        filter.$or = [
-            { title: { $regex: query.search, $options: 'i' } },
-            { description: { $regex: query.search, $options: 'i' } },
-            { tags: { $regex: query.search, $options: 'i' } },
-            { techStack: { $regex: query.search, $options: 'i' } },
-            ...(searchCompanyIds.length > 0 ? [{ companyId: { $in: searchCompanyIds } }] : [])
+        const orClauses = [
+            { title: searchRegex },
+            { description: searchRegex },
+            { tags: searchRegex },
+            { techStack: searchRegex }
         ];
+        if (searchCompanyIds.length > 0) {
+            orClauses.push({ companyId: { $in: searchCompanyIds } });
+        }
+        filter.$and = [...(filter.$and ?? []), { $or: orClauses }];
     }
     return filter;
 }
-/**
- * Create a challenge for a company.
- * @param req The incoming request.
- * @param res The outgoing response.
- * @returns Promise resolving to the response.
- * @throws AppError on validation or permission errors.
- */
 async function createChallenge(req, res) {
-    try {
-        if (!req.user || req.user.role !== 'company') {
-            throw (0, errorHandler_middleware_1.forbidden)('Only companies can post challenges');
-        }
-        const payload = challenge_validator_1.challengeSchema.parse(req.body);
-        const company = await Company_model_1.Company.findOne({ userId: req.user.userId }).lean();
-        if (!company) {
-            throw new errorHandler_middleware_1.AppError('Company profile not found', 404, 'COMPANY_NOT_FOUND');
-        }
-        const challenge = await Challenge_model_1.Challenge.create({
-            companyId: company._id,
-            title: payload.title,
-            description: payload.description,
-            problemStatement: payload.problemStatement,
-            techStack: payload.techStack,
-            category: payload.category,
-            difficulty: payload.difficulty,
-            prizes: payload.prizes,
-            deadline: new Date(payload.deadline),
-            startDate: new Date(payload.startDate),
-            status: payload.status ?? 'draft',
-            tags: payload.tags,
-            requirements: payload.requirements,
-            maxParticipants: payload.maxParticipants ?? 0,
-            currentParticipants: 0,
-            views: 0,
-            isRemote: payload.isRemote ?? true,
-            attachments: payload.attachments,
-            aiSummary: ''
-        });
-        await aiProcessingQueue_1.aiProcessingQueue.add('analyze_submission', { submissionId: String(challenge._id) });
-        res.status(201).json({ success: true, message: 'Challenge created', data: challenge.toObject() });
+    if (!req.user || req.user.role !== 'company') {
+        throw (0, errorHandler_middleware_1.forbidden)('Only companies can post challenges');
     }
-    catch (error) {
-        if (error instanceof Error && error.name === 'ZodError') {
-            throw (0, errorHandler_middleware_1.validationError)(error.message);
-        }
-        throw error instanceof Error ? error : new errorHandler_middleware_1.AppError('Failed to create challenge', 500, 'CREATE_CHALLENGE_FAILED');
+    const payload = challenge_validator_1.challengeSchema.parse(req.body);
+    const company = await Company_model_1.Company.findOne({ userId: req.user.userId });
+    if (!company) {
+        throw new errorHandler_middleware_1.AppError('Company profile not found', 404, 'COMPANY_NOT_FOUND');
     }
+    const totalPrize = payload.prizes.total ??
+        (Number(payload.prizes.first ?? 0) + Number(payload.prizes.second ?? 0) + Number(payload.prizes.third ?? 0));
+    const startDate = new Date(payload.startDate);
+    const deadline = new Date(payload.deadline);
+    if (deadline.getTime() <= startDate.getTime()) {
+        throw (0, errorHandler_middleware_1.validationError)('Deadline must be after the start date');
+    }
+    const challenge = await Challenge_model_1.Challenge.create({
+        companyId: company._id,
+        slug: slugifyTitle(payload.title),
+        title: payload.title,
+        description: payload.description,
+        problemStatement: payload.problemStatement,
+        expectedSolution: payload.expectedSolution ?? '',
+        techStack: payload.techStack,
+        category: payload.category,
+        difficulty: payload.difficulty,
+        industry: payload.industry || company.industry || 'Other',
+        prizes: {
+            first: payload.prizes.first ?? 0,
+            second: payload.prizes.second ?? 0,
+            third: payload.prizes.third ?? 0,
+            total: totalPrize
+        },
+        deadline,
+        startDate,
+        status: payload.status === 'active' ? 'active' : 'draft',
+        tags: payload.tags,
+        requirements: payload.requirements,
+        maxParticipants: payload.maxParticipants ?? 0,
+        maxTeamSize: payload.maxTeamSize ?? 5,
+        currentParticipants: 0,
+        submissionsCount: 0,
+        views: 0,
+        isRemote: payload.isRemote ?? true,
+        attachments: payload.attachments,
+        aiSummary: ''
+    });
+    await Company_model_1.Company.findByIdAndUpdate(company._id, { $inc: { totalChallenges: 1 } });
+    await invalidateChallengeCaches();
+    res.status(201).json({ success: true, message: 'Challenge created', data: challenge.toObject() });
 }
-/**
- * List challenges with filters.
- * @param req The incoming request.
- * @param res The outgoing response.
- * @returns Promise resolving to the response.
- * @throws AppError when query parsing fails.
- */
 async function getChallenges(req, res) {
-    try {
-        const query = challengeQuerySchema.parse(req.query);
-        const cacheKey = `challenges:${JSON.stringify(query)}`;
-        const cached = await redis_1.redisClient.get(cacheKey);
+    const query = challengeQuerySchema.parse(req.query);
+    const isAdmin = req.user?.role === 'admin';
+    const { page, limit, skip } = (0, security_utils_1.parsePagination)(query.page, query.limit, 12, 50);
+    const cacheKey = isAdmin ? null : `challenges:${JSON.stringify({ ...query, page, limit })}`;
+    if (cacheKey) {
+        const cached = await (0, redis_1.safeCacheGet)(cacheKey);
         if (cached) {
             res.status(200).json(JSON.parse(cached));
             return;
         }
-        const filter = await buildChallengeFilter(query);
-        const sortMap = {
-            newest: { createdAt: -1 },
-            prize: { 'prizes.total': -1 },
-            deadline: { deadline: 1 },
-            popularity: { views: -1 },
-            participants: { currentParticipants: -1 }
-        };
-        const page = query.page ?? 1;
-        const limit = query.limit ?? 12;
-        const total = await Challenge_model_1.Challenge.countDocuments(filter);
-        const data = await Challenge_model_1.Challenge.find(filter)
-            .populate('companyId', 'companyName logo slug description size location website')
+    }
+    const filter = await buildChallengeFilter(query, isAdmin);
+    const sortMap = {
+        newest: { createdAt: -1 },
+        prize: { 'prizes.total': -1 },
+        deadline: { deadline: 1 },
+        popularity: { views: -1 },
+        participants: { submissionsCount: -1, currentParticipants: -1 }
+    };
+    const [total, data] = await Promise.all([
+        Challenge_model_1.Challenge.countDocuments(filter),
+        Challenge_model_1.Challenge.find(filter)
+            .populate('companyId', 'companyName logo slug description industry size location website verificationStatus')
             .sort(sortMap[query.sortBy ?? 'newest'])
-            .skip((page - 1) * limit)
+            .skip(skip)
             .limit(limit)
-            .lean();
-        const response = {
-            success: true,
-            message: 'Challenges loaded',
-            data,
-            meta: {
-                page,
-                limit,
-                total,
-                hasMore: page * limit < total
-            }
-        };
-        await redis_1.redisClient.set(cacheKey, JSON.stringify(response), { EX: 300 });
-        res.status(200).json(response);
+            .lean()
+    ]);
+    const response = {
+        success: true,
+        message: 'Challenges loaded',
+        data,
+        meta: {
+            page,
+            limit,
+            total,
+            pages: Math.ceil(total / limit),
+            hasMore: page * limit < total
+        }
+    };
+    if (cacheKey) {
+        await (0, redis_1.safeCacheSet)(cacheKey, JSON.stringify(response), 120);
     }
-    catch (error) {
-        throw error instanceof Error ? error : new errorHandler_middleware_1.AppError('Failed to load challenges', 500, 'LIST_CHALLENGES_FAILED');
-    }
+    res.status(200).json(response);
 }
-/**
- * Load a single challenge by id.
- * @param req The incoming request.
- * @param res The outgoing response.
- * @returns Promise resolving to the response.
- * @throws AppError when the challenge is missing.
- */
 async function getChallengeById(req, res) {
-    const isMongoId = mongoose_1.default.isValidObjectId(req.params.id);
-    const titleSearch = req.params.id.replace(/-/g, ' ');
-    const filter = isMongoId
-        ? { _id: req.params.id }
-        : { title: new RegExp(`^${titleSearch}$`, 'i') };
-    const challenge = await Challenge_model_1.Challenge.findOne(filter)
-        .populate('companyId', 'companyName logo slug description size location website')
+    const identifier = String(req.params.id ?? '').trim();
+    if (!identifier) {
+        throw (0, errorHandler_middleware_1.validationError)('Challenge identifier is required');
+    }
+    const isMongoId = mongoose_1.default.isValidObjectId(identifier);
+    const challenge = await Challenge_model_1.Challenge.findOne(isMongoId
+        ? { _id: identifier }
+        : {
+            $or: [
+                { slug: identifier },
+                { title: new RegExp(`^${(0, security_utils_1.escapeRegex)(identifier.replace(/-/g, ' '))}$`, 'i') }
+            ]
+        })
+        .populate('companyId', 'companyName logo slug description industry size location website verificationStatus userId')
         .lean();
     if (!challenge) {
-        throw new errorHandler_middleware_1.AppError('Challenge not found', 404, 'CHALLENGE_NOT_FOUND');
+        throw (0, errorHandler_middleware_1.notFound)('Challenge not found');
+    }
+    const populatedCompany = challenge.companyId;
+    const isOwner = Boolean(req.user && populatedCompany?.userId && String(populatedCompany.userId) === req.user.userId);
+    const isAdmin = req.user?.role === 'admin';
+    if ((challenge.status === 'draft' || challenge.status === 'cancelled') && !isOwner && !isAdmin) {
+        throw (0, errorHandler_middleware_1.notFound)('Challenge not found');
+    }
+    // Strip company owner userId before returning publicly
+    if (populatedCompany && typeof populatedCompany === 'object' && 'userId' in populatedCompany) {
+        delete populatedCompany.userId;
     }
     await Challenge_model_1.Challenge.findByIdAndUpdate(challenge._id, { $inc: { views: 1 } });
     res.status(200).json({ success: true, message: 'Challenge loaded', data: challenge });
 }
-/**
- * Update a challenge.
- * @param req The incoming request.
- * @param res The outgoing response.
- * @returns Promise resolving to the response.
- * @throws AppError when unauthorized or invalid.
- */
 async function updateChallenge(req, res) {
-    try {
-        const update = challenge_validator_1.challengeSchema.partial().parse(req.body);
-        const challenge = await Challenge_model_1.Challenge.findById(req.params.id);
-        if (!challenge) {
-            throw new errorHandler_middleware_1.AppError('Challenge not found', 404, 'CHALLENGE_NOT_FOUND');
+    const challenge = await assertChallengeOwnerOrAdmin(req.params.id, req);
+    const update = challenge_validator_1.updateChallengeSchema.parse(req.body);
+    if (update.prizes) {
+        const mergedPrizes = {
+            first: update.prizes.first ?? challenge.prizes?.first ?? 0,
+            second: update.prizes.second ?? challenge.prizes?.second ?? 0,
+            third: update.prizes.third ?? challenge.prizes?.third ?? 0,
+            total: update.prizes.total
+        };
+        if (mergedPrizes.total === undefined) {
+            mergedPrizes.total = mergedPrizes.first + mergedPrizes.second + mergedPrizes.third;
         }
-        challenge.set(update);
-        await challenge.save();
-        res.status(200).json({ success: true, message: 'Challenge updated', data: challenge.toObject() });
+        challenge.prizes = mergedPrizes;
+        delete update.prizes;
     }
-    catch (error) {
-        if (error instanceof Error && error.name === 'ZodError') {
-            throw (0, errorHandler_middleware_1.validationError)(error.message);
-        }
-        throw error instanceof Error ? error : new errorHandler_middleware_1.AppError('Failed to update challenge', 500, 'UPDATE_CHALLENGE_FAILED');
-    }
+    if (update.deadline)
+        challenge.deadline = new Date(update.deadline);
+    if (update.startDate)
+        challenge.startDate = new Date(update.startDate);
+    delete update.deadline;
+    delete update.startDate;
+    challenge.set(update);
+    await challenge.save();
+    await invalidateChallengeCaches();
+    res.status(200).json({ success: true, message: 'Challenge updated', data: challenge.toObject() });
 }
-/**
- * Soft delete a challenge.
- * @param req The incoming request.
- * @param res The outgoing response.
- * @returns Promise resolving to the response.
- * @throws AppError when the challenge is missing.
- */
 async function deleteChallenge(req, res) {
-    await Challenge_model_1.Challenge.findByIdAndUpdate(req.params.id, { status: 'cancelled' });
-    res.status(200).json({ success: true, message: 'Challenge deleted', data: null });
+    const challenge = await assertChallengeOwnerOrAdmin(req.params.id, req);
+    challenge.status = 'cancelled';
+    await challenge.save();
+    await invalidateChallengeCaches();
+    res.status(200).json({ success: true, message: 'Challenge closed/cancelled', data: null });
 }
-/**
- * Publish a draft challenge.
- * @param req The incoming request.
- * @param res The outgoing response.
- * @returns Promise resolving to the response.
- * @throws AppError when the challenge is missing.
- */
 async function publishChallenge(req, res) {
-    const challenge = await Challenge_model_1.Challenge.findById(req.params.id);
-    if (!challenge) {
-        throw new errorHandler_middleware_1.AppError('Challenge not found', 404, 'CHALLENGE_NOT_FOUND');
-    }
+    const challenge = await assertChallengeOwnerOrAdmin(req.params.id, req);
     challenge.status = 'active';
     await challenge.save();
+    await invalidateChallengeCaches();
     res.status(200).json({ success: true, message: 'Challenge published', data: challenge.toObject() });
 }
-/**
- * Fetch submissions for a challenge.
- * @param req The incoming request.
- * @param res The outgoing response.
- * @returns Promise resolving to the response.
- * @throws AppError when the challenge is missing.
- */
-async function getChallengeSubmissions(req, res) {
-    const submissions = await Submission_model_1.Submission.find({ challengeId: req.params.id }).lean();
-    res.status(200).json({ success: true, message: 'Submissions loaded', data: submissions });
+async function closeChallenge(req, res) {
+    const challenge = await assertChallengeOwnerOrAdmin(req.params.id, req);
+    challenge.status = req.body?.status === 'completed' ? 'completed' : 'review';
+    await challenge.save();
+    await invalidateChallengeCaches();
+    res.status(200).json({ success: true, message: 'Challenge closed', data: challenge.toObject() });
 }
-/**
- * Fetch challenges posted by the current company.
- * @param req The incoming request.
- * @param res The outgoing response.
- * @returns Promise resolving to the response.
- * @throws AppError when the company is missing.
- */
+async function getChallengeSubmissions(req, res) {
+    const challenge = await assertChallengeOwnerOrAdmin(req.params.id, req);
+    const { page, limit, skip } = (0, security_utils_1.parsePagination)(req.query.page, req.query.limit, 20, 100);
+    const [total, submissions] = await Promise.all([
+        Submission_model_1.Submission.countDocuments({ challengeId: challenge._id }),
+        Submission_model_1.Submission.find({ challengeId: challenge._id })
+            .populate('userId', 'name avatar innovationScore')
+            .sort({ score: -1, createdAt: -1 })
+            .skip(skip)
+            .limit(limit)
+            .lean()
+    ]);
+    res.status(200).json({
+        success: true,
+        message: 'Submissions loaded',
+        data: submissions,
+        meta: { page, limit, total, pages: Math.ceil(total / limit) }
+    });
+}
 async function getMyPostedChallenges(req, res) {
     if (!req.user) {
-        throw new errorHandler_middleware_1.AppError('Authentication required', 401, 'UNAUTHORIZED');
+        throw (0, errorHandler_middleware_1.unauthorized)('Authentication required');
     }
-    const company = await Company_model_1.Company.findOne({ userId: req.user.userId }).lean();
-    const challenges = await Challenge_model_1.Challenge.find({ companyId: company?._id }).lean();
-    res.status(200).json({ success: true, message: 'Company challenges loaded', data: challenges });
+    const company = await Company_model_1.Company.findOne({ userId: req.user.userId }).select('_id').lean();
+    if (!company) {
+        res.status(200).json({ success: true, message: 'Company challenges loaded', data: [] });
+        return;
+    }
+    const { page, limit, skip } = (0, security_utils_1.parsePagination)(req.query.page, req.query.limit, 20, 100);
+    const [total, challenges] = await Promise.all([
+        Challenge_model_1.Challenge.countDocuments({ companyId: company._id }),
+        Challenge_model_1.Challenge.find({ companyId: company._id }).sort({ createdAt: -1 }).skip(skip).limit(limit).lean()
+    ]);
+    res.status(200).json({
+        success: true,
+        message: 'Company challenges loaded',
+        data: challenges,
+        meta: { page, limit, total, pages: Math.ceil(total / limit) }
+    });
 }
-/**
- * Fetch analytics for a challenge.
- * @param req The incoming request.
- * @param res The outgoing response.
- * @returns Promise resolving to the response.
- * @throws AppError when the challenge is missing.
- */
 async function getChallengeAnalytics(req, res) {
-    const submissions = await Submission_model_1.Submission.find({ challengeId: req.params.id }).lean();
+    const challenge = await assertChallengeOwnerOrAdmin(req.params.id, req);
+    const [trend, scoreBuckets, statusBreakdown] = await Promise.all([
+        Submission_model_1.Submission.aggregate([
+            { $match: { challengeId: challenge._id } },
+            {
+                $group: {
+                    _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt' } },
+                    count: { $sum: 1 }
+                }
+            },
+            { $sort: { _id: 1 } },
+            { $project: { _id: 0, date: '$_id', count: 1 } }
+        ]),
+        Submission_model_1.Submission.aggregate([
+            { $match: { challengeId: challenge._id } },
+            {
+                $bucket: {
+                    groupBy: '$score',
+                    boundaries: [0, 20, 40, 60, 80, 101],
+                    default: 'unscored',
+                    output: { count: { $sum: 1 } }
+                }
+            },
+            { $project: { _id: 0, bucket: { $toString: '$_id' }, count: 1 } }
+        ]),
+        Submission_model_1.Submission.aggregate([
+            { $match: { challengeId: challenge._id } },
+            { $group: { _id: '$status', count: { $sum: 1 } } }
+        ])
+    ]);
+    const participantDemographics = {};
+    for (const row of statusBreakdown) {
+        participantDemographics[String(row._id)] = row.count;
+    }
     res.status(200).json({
         success: true,
         message: 'Challenge analytics loaded',
         data: {
-            submissionTrend: submissions.map((submission) => ({ date: String(submission.createdAt), count: 1 })),
-            scoreDistribution: submissions.map((submission) => ({ bucket: String(submission.score), count: 1 })),
-            participantDemographics: { total: submissions.length }
+            challengeId: String(challenge._id),
+            views: challenge.views ?? 0,
+            totalSubmissions: challenge.submissionsCount ?? 0,
+            submissionTrend: trend,
+            scoreDistribution: scoreBuckets,
+            participantDemographics
         }
     });
 }

@@ -1,136 +1,122 @@
 /*
- * Purpose: Authentication Redux slice and async thunks.
- * Author: Copilot
- * Date: 2026-06-28
+ * Purpose: Authentication Redux slice using HTTP-only cookie sessions (no tokens in localStorage).
  */
 
 import { createAsyncThunk, createSlice, type PayloadAction } from '@reduxjs/toolkit';
-import type { IUser, IAuthTokens, UserRole } from '@oim/shared';
+import type { IUser, UserRole } from '@oim/shared';
+
+export interface IAuthUser extends Partial<Omit<IUser, '_id' | 'passwordHash' | 'refreshTokens' | 'verificationToken'>> {
+  id: string;
+  _id?: string;
+  name: string;
+  email: string;
+  role: UserRole;
+  avatar?: string;
+  bio?: string;
+  skills?: string[];
+  github?: string;
+  linkedin?: string;
+  portfolioUrl?: string;
+  location?: string;
+  companyName?: string;
+  companyId?: string;
+  companySlug?: string;
+  industry?: string;
+  website?: string;
+  companySize?: string;
+  verificationStatus?: string;
+  innovationScore?: number;
+  totalWins?: number;
+  isVerified?: boolean;
+  isActive?: boolean;
+}
 
 type AuthState = {
-  user: IUser | null;
-  accessToken: string | null;
-  refreshToken: string | null;
+  user: IAuthUser | null;
   isAuthenticated: boolean;
   isLoading: boolean;
+  initialized: boolean;
   error: string | null;
 };
 
-const getInitialState = (): AuthState => {
-  if (typeof window === 'undefined') {
-    return {
-      user: null,
-      accessToken: null,
-      refreshToken: null,
-      isAuthenticated: false,
-      isLoading: false,
-      error: null
-    };
-  }
-  const token = localStorage.getItem('accessToken');
-  const refreshToken = localStorage.getItem('refreshToken');
-  let user: IUser | null = null;
-  try {
-    const rawUser = localStorage.getItem('authUser');
-    if (rawUser) user = JSON.parse(rawUser);
-  } catch {
-    // Ignore invalid JSON
-  }
-  return {
-    user,
-    accessToken: token,
-    refreshToken,
-    isAuthenticated: Boolean(token),
-    isLoading: false,
-    error: null
-  };
+const initialState: AuthState = {
+  user: null,
+  isAuthenticated: false,
+  isLoading: false,
+  initialized: false,
+  error: null
 };
 
-const initialState: AuthState = getInitialState();
-
 type AuthResponse = {
-  tokens: IAuthTokens;
-  user: IUser;
+  user: IAuthUser;
+  emailVerificationRequired?: boolean;
 };
 
 type Credentials = {
   email: string;
   password: string;
+  rememberMe?: boolean;
 };
 
-async function postJson<T>(url: string, body: Record<string, unknown>): Promise<T> {
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-  if (typeof window !== 'undefined') {
-    const token = localStorage.getItem('accessToken');
-    if (token) headers['Authorization'] = `Bearer ${token}`;
-  }
+async function requestJson<T>(url: string, options: RequestInit = {}): Promise<T> {
   const response = await fetch(url, {
-    method: 'POST',
-    headers,
+    ...options,
     credentials: 'include',
-    body: JSON.stringify(body)
+    headers: {
+      'Content-Type': 'application/json',
+      ...(options.headers ?? {})
+    }
   });
-  const data = await response.json() as T;
+  const data = await response.json().catch(() => ({}));
   if (!response.ok) {
     throw new Error((data as { message?: string }).message ?? 'Request failed');
   }
-  return data;
+  return data as T;
 }
 
-async function getJson<T>(url: string): Promise<T> {
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-  if (typeof window !== 'undefined') {
-    const token = localStorage.getItem('accessToken');
-    if (token) headers['Authorization'] = `Bearer ${token}`;
-  }
-  const response = await fetch(url, {
-    method: 'GET',
-    headers,
-    credentials: 'include'
-  });
-  const data = await response.json() as T;
-  if (!response.ok) {
-    throw new Error((data as { message?: string }).message ?? 'Request failed');
-  }
-  return data;
+function normalizeUser(raw: any): IAuthUser {
+  const id = String(raw?.id ?? raw?._id ?? '');
+  return { ...raw, id, _id: id };
 }
 
 export const loginThunk = createAsyncThunk<AuthResponse, Credentials>('auth/login', async (credentials) => {
-  const response = await postJson<{ data: AuthResponse }>('/api/auth/login', credentials);
-  return response.data;
+  const response = await requestJson<{ data: AuthResponse }>('/api/auth/login', {
+    method: 'POST',
+    body: JSON.stringify(credentials)
+  });
+  return { ...response.data, user: normalizeUser(response.data.user) };
 });
 
 export const registerThunk = createAsyncThunk<AuthResponse, Record<string, unknown>>('auth/register', async (payload) => {
-  const response = await postJson<{ data: AuthResponse }>('/api/auth/register', payload);
-  return response.data;
-});
-
-export const logoutThunk = createAsyncThunk<void, string>('auth/logout', async (refreshToken) => {
-  await postJson('/api/auth/logout', { refreshToken });
-});
-
-export const refreshTokenThunk = createAsyncThunk<AuthResponse, string>('auth/refreshToken', async (refreshToken) => {
-  const response = await postJson<{ data: AuthResponse }>('/api/auth/refresh-token', { refreshToken });
-  return response.data;
-});
-
-export const fetchMeThunk = createAsyncThunk<IUser, void>('auth/fetchMe', async () => {
-  const response = await getJson<{ data: IUser }>('/api/auth/me');
-  return response.data;
-});
-
-export const updateProfileThunk = createAsyncThunk<IUser, Partial<IUser>>('auth/updateProfile', async (payload) => {
-  const response = await fetch('/api/auth/profile', {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    credentials: 'include',
+  const response = await requestJson<{ data: AuthResponse }>('/api/auth/register', {
+    method: 'POST',
     body: JSON.stringify(payload)
   });
-  const data = await response.json();
-  if (!response.ok) {
-    throw new Error((data as { message?: string }).message ?? 'Update failed');
+  return { ...response.data, user: normalizeUser(response.data.user) };
+});
+
+export const logoutThunk = createAsyncThunk<void, void>('auth/logout', async () => {
+  await requestJson('/api/auth/logout', { method: 'POST', body: JSON.stringify({}) }).catch(() => undefined);
+});
+
+export const fetchMeThunk = createAsyncThunk<IAuthUser, void>('auth/fetchMe', async () => {
+  try {
+    const response = await requestJson<{ data: IAuthUser }>('/api/auth/me', { method: 'GET' });
+    return normalizeUser(response.data);
+  } catch {
+    // Attempt silent cookie refresh once
+    await requestJson('/api/auth/refresh-token', { method: 'POST', body: JSON.stringify({}) });
+    const retry = await requestJson<{ data: IAuthUser }>('/api/auth/me', { method: 'GET' });
+    return normalizeUser(retry.data);
   }
-  return (data as { data: IUser }).data;
+});
+
+export const updateProfileThunk = createAsyncThunk<IAuthUser, Partial<IAuthUser>>('auth/updateProfile', async (payload) => {
+  const response = await requestJson<{ data: IAuthUser }>('/api/auth/profile', {
+    method: 'PUT',
+    body: JSON.stringify(payload)
+  });
+  return normalizeUser(response.data);
 });
 
 const authSlice = createSlice({
@@ -138,34 +124,19 @@ const authSlice = createSlice({
   initialState,
   reducers: {
     setCredentials(state, action: PayloadAction<AuthResponse>) {
-      state.user = action.payload.user;
-      state.accessToken = action.payload.tokens.accessToken;
-      state.refreshToken = action.payload.tokens.refreshToken;
+      state.user = normalizeUser(action.payload.user);
       state.isAuthenticated = true;
+      state.initialized = true;
       state.error = null;
-      if (typeof window !== 'undefined') {
-        localStorage.setItem('accessToken', action.payload.tokens.accessToken);
-        localStorage.setItem('refreshToken', action.payload.tokens.refreshToken);
-        localStorage.setItem('authUser', JSON.stringify(action.payload.user));
-      }
     },
     clearAuth(state) {
       state.user = null;
-      state.accessToken = null;
-      state.refreshToken = null;
       state.isAuthenticated = false;
+      state.initialized = true;
       state.error = null;
-      if (typeof window !== 'undefined') {
-        localStorage.removeItem('accessToken');
-        localStorage.removeItem('refreshToken');
-        localStorage.removeItem('authUser');
-      }
     },
-    updateUser(state, action: PayloadAction<Partial<IUser>>) {
+    updateUser(state, action: PayloadAction<Partial<IAuthUser>>) {
       state.user = state.user ? { ...state.user, ...action.payload } : state.user;
-      if (typeof window !== 'undefined' && state.user) {
-        localStorage.setItem('authUser', JSON.stringify(state.user));
-      }
     }
   },
   extraReducers(builder) {
@@ -176,49 +147,34 @@ const authSlice = createSlice({
       })
       .addCase(loginThunk.fulfilled, (state, action) => {
         state.isLoading = false;
+        state.initialized = true;
         state.user = action.payload.user;
-        state.accessToken = action.payload.tokens.accessToken;
-        state.refreshToken = action.payload.tokens.refreshToken;
         state.isAuthenticated = true;
-        if (typeof window !== 'undefined') {
-          localStorage.setItem('accessToken', action.payload.tokens.accessToken);
-          localStorage.setItem('refreshToken', action.payload.tokens.refreshToken);
-          localStorage.setItem('authUser', JSON.stringify(action.payload.user));
-        }
+        state.error = null;
       })
       .addCase(loginThunk.rejected, (state, action) => {
         state.isLoading = false;
         state.error = action.error.message ?? 'Login failed';
       })
-      .addCase(registerThunk.fulfilled, (state, action) => {
-        state.user = action.payload.user;
-        state.accessToken = action.payload.tokens.accessToken;
-        state.refreshToken = action.payload.tokens.refreshToken;
-        state.isAuthenticated = true;
-        if (typeof window !== 'undefined') {
-          localStorage.setItem('accessToken', action.payload.tokens.accessToken);
-          localStorage.setItem('refreshToken', action.payload.tokens.refreshToken);
-          localStorage.setItem('authUser', JSON.stringify(action.payload.user));
-        }
+      .addCase(registerThunk.pending, (state) => {
+        state.isLoading = true;
+        state.error = null;
       })
-      .addCase(refreshTokenThunk.fulfilled, (state, action) => {
-        state.accessToken = action.payload.tokens.accessToken;
-        state.refreshToken = action.payload.tokens.refreshToken;
-        if (typeof window !== 'undefined') {
-          localStorage.setItem('accessToken', action.payload.tokens.accessToken);
-          localStorage.setItem('refreshToken', action.payload.tokens.refreshToken);
-        }
+      .addCase(registerThunk.fulfilled, (state, action) => {
+        state.isLoading = false;
+        state.initialized = true;
+        state.user = action.payload.user;
+        state.isAuthenticated = true;
+        state.error = null;
+      })
+      .addCase(registerThunk.rejected, (state, action) => {
+        state.isLoading = false;
+        state.error = action.error.message ?? 'Registration failed';
       })
       .addCase(logoutThunk.fulfilled, (state) => {
         state.user = null;
-        state.accessToken = null;
-        state.refreshToken = null;
         state.isAuthenticated = false;
-        if (typeof window !== 'undefined') {
-          localStorage.removeItem('accessToken');
-          localStorage.removeItem('refreshToken');
-          localStorage.removeItem('authUser');
-        }
+        state.error = null;
       })
       .addCase(fetchMeThunk.pending, (state) => {
         state.isLoading = true;
@@ -226,11 +182,13 @@ const authSlice = createSlice({
       })
       .addCase(fetchMeThunk.fulfilled, (state, action) => {
         state.isLoading = false;
+        state.initialized = true;
         state.user = action.payload;
         state.isAuthenticated = true;
       })
-      .addCase(fetchMeThunk.rejected, (state, action) => {
+      .addCase(fetchMeThunk.rejected, (state) => {
         state.isLoading = false;
+        state.initialized = true;
         state.user = null;
         state.isAuthenticated = false;
       })
@@ -242,6 +200,6 @@ const authSlice = createSlice({
 
 export const { setCredentials, clearAuth, updateUser } = authSlice.actions;
 export const authReducer = authSlice.reducer;
-export const selectCurrentUser = (state: { auth: AuthState }): IUser | null => state.auth.user;
+export const selectCurrentUser = (state: { auth: AuthState }): IAuthUser | null => state.auth.user;
 export const selectIsAuthenticated = (state: { auth: AuthState }): boolean => state.auth.isAuthenticated;
 export const selectUserRole = (state: { auth: AuthState }): UserRole | null => state.auth.user?.role ?? null;

@@ -1,220 +1,231 @@
 /*
- * Purpose: Workspace and submission collaboration controller.
- * Author: Antigravity Pair Programmer
- * Date: 2026-08-14
+ * Purpose: Workspace and submission collaboration controller with strict membership/ownership checks.
  */
 
+import crypto from 'crypto';
+import path from 'path';
+import mongoose from 'mongoose';
 import type { Request, Response } from 'express';
 import { Submission } from '../models/Submission.model';
+import { Challenge } from '../models/Challenge.model';
+import { Company } from '../models/Company.model';
 import { Team } from '../models/Team.model';
-import { User } from '../models/User.model';
 import { WorkspaceTask } from '../models/WorkspaceTask.model';
 import { WorkspaceComment } from '../models/WorkspaceComment.model';
 import { SubmissionVersion } from '../models/SubmissionVersion.model';
 import { WorkspaceActivity } from '../models/WorkspaceActivity.model';
-import { AppError, forbidden, unauthorized } from '../middleware/errorHandler.middleware';
+import { AppError, forbidden, notFound, unauthorized, validationError } from '../middleware/errorHandler.middleware';
 import { uploadPDF, uploadVideo, uploadImage, uploadFile } from '../services/cloudinary.service';
 
-export async function getWorkspaceDetails(req: Request, res: Response): Promise<void> {
-  if (!req.user) {
-    throw unauthorized('Authentication required');
-  }
+const ALLOWED_TASK_STATUSES = ['todo', 'in-progress', 'done'];
 
-  const { submissionId } = req.params;
-  const submission = await Submission.findById(submissionId).lean();
-  if (!submission) {
-    throw new AppError('Workspace not found', 404, 'SUBMISSION_NOT_FOUND');
-  }
+function makeSafeUploadId(userId: string, originalName: string): string {
+  const base = path.basename(originalName, path.extname(originalName)).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32) || 'file';
+  return `${userId}-${Date.now()}-${crypto.randomBytes(4).toString('hex')}-${base}`;
+}
 
-  // Find team associated with this submission
-  let team = await Team.findOne({ submissionId })
-    .populate('members.userId', 'name email avatar')
+async function authorizeWorkspaceAccess(submissionId: string, req: Request) {
+  if (!req.user) throw unauthorized('Authentication required');
+  if (!mongoose.isValidObjectId(submissionId)) throw validationError('Invalid submission ID');
+
+  const submission = await Submission.findById(submissionId);
+  if (!submission) throw notFound('Workspace not found');
+
+  const team = await Team.findOne({ submissionId, status: { $ne: 'disbanded' } })
+    .populate('members.userId', 'name avatar')
     .lean();
 
-  if (!team) {
-    // Check if the user is in a team for this challenge
-    team = await Team.findOne({
-      challengeId: submission.challengeId,
-      'members.userId': req.user.userId,
-      status: { $ne: 'disbanded' }
-    })
-      .populate('members.userId', 'name email avatar')
-      .lean();
+  const isSubmitter = String(submission.userId) === req.user.userId;
+  const isTeamMember = Boolean(
+    team?.members?.some((m: any) => String(m.userId?._id ?? m.userId) === req.user?.userId)
+  );
+  const isAdmin = req.user.role === 'admin';
+
+  let isChallengeCompany = false;
+  if (!isSubmitter && !isTeamMember && !isAdmin && req.user.role === 'company') {
+    const challenge = await Challenge.findById(submission.challengeId).select('companyId').lean();
+    const company = await Company.findOne({ userId: req.user.userId }).select('_id').lean();
+    isChallengeCompany = Boolean(challenge && company && String(challenge.companyId) === String(company._id));
   }
 
-  // Authorize: user must be the submitter or a member of the team or a company rep/admin
-  const isTeamMember = team?.members.some((m: any) => String(m.userId._id) === req.user?.userId);
-  const isSubmitter = String(submission.userId) === req.user.userId;
-  const isAuthorized = isTeamMember || isSubmitter || req.user.role === 'company' || req.user.role === 'admin';
-
-  if (!isAuthorized) {
+  if (!isSubmitter && !isTeamMember && !isAdmin && !isChallengeCompany) {
     throw forbidden('You do not have access to this workspace');
   }
 
+  return { submission, team, canEdit: isSubmitter || isTeamMember || isAdmin };
+}
+
+export async function getWorkspaceDetails(req: Request, res: Response): Promise<void> {
+  const { submissionId } = req.params;
+  const { submission, team } = await authorizeWorkspaceAccess(submissionId, req);
+
   const [tasks, comments, versions, activities] = await Promise.all([
-    WorkspaceTask.find({ submissionId }).populate('assigneeId', 'name email avatar').lean(),
-    WorkspaceComment.find({ submissionId }).populate('userId', 'name email avatar').sort({ createdAt: -1 }).lean(),
+    WorkspaceTask.find({ submissionId }).populate('assigneeId', 'name avatar').lean(),
+    WorkspaceComment.find({ submissionId }).populate('userId', 'name avatar').sort({ createdAt: -1 }).lean(),
     SubmissionVersion.find({ submissionId }).sort({ version: -1 }).lean(),
-    WorkspaceActivity.find({ submissionId }).populate('userId', 'name email avatar').sort({ createdAt: -1 }).lean()
+    WorkspaceActivity.find({ submissionId }).populate('userId', 'name avatar').sort({ createdAt: -1 }).limit(50).lean()
   ]);
 
   res.status(200).json({
     success: true,
     message: 'Workspace details loaded',
-    data: {
-      submission,
-      team,
-      tasks,
-      comments,
-      versions,
-      activities
-    }
+    data: { submission, team, tasks, comments, versions, activities }
   });
 }
 
 export async function createTask(req: Request, res: Response): Promise<void> {
-  if (!req.user) {
-    throw unauthorized('Authentication required');
-  }
-
   const { submissionId } = req.params;
-  const { title, description, assigneeId } = req.body;
+  const { canEdit } = await authorizeWorkspaceAccess(submissionId, req);
+  if (!canEdit) throw forbidden('Only team members or submission owners can create tasks');
 
-  if (!title) {
-    throw new AppError('Task title is required', 400, 'BAD_REQUEST');
+  const title = typeof req.body?.title === 'string' ? req.body.title.trim() : '';
+  const description = typeof req.body?.description === 'string' ? req.body.description.trim() : '';
+  const assigneeId = req.body?.assigneeId && mongoose.isValidObjectId(req.body.assigneeId) ? req.body.assigneeId : null;
+
+  if (!title || title.length > 200) {
+    throw validationError('Task title is required (max 200 characters)');
   }
 
   const task = await WorkspaceTask.create({
     submissionId,
     title,
-    description: description || '',
+    description,
     status: 'todo',
-    assigneeId: assigneeId || null
+    assigneeId
   });
 
   await WorkspaceActivity.create({
     submissionId,
-    userId: req.user.userId,
+    userId: req.user!.userId,
     action: 'task_created',
     description: `created task "${title}"`
   });
 
-  const populatedTask = await task.populate('assigneeId', 'name email avatar');
-
+  const populatedTask = await task.populate('assigneeId', 'name avatar');
   res.status(201).json({ success: true, message: 'Task created', data: populatedTask });
 }
 
 export async function updateTask(req: Request, res: Response): Promise<void> {
-  if (!req.user) {
-    throw unauthorized('Authentication required');
-  }
-
   const { taskId } = req.params;
-  const { title, description, status, assigneeId } = req.body;
+  if (!mongoose.isValidObjectId(taskId)) throw validationError('Invalid task ID');
 
   const task = await WorkspaceTask.findById(taskId);
-  if (!task) {
-    throw new AppError('Task not found', 404, 'TASK_NOT_FOUND');
-  }
+  if (!task) throw notFound('Task not found');
 
-  if (title !== undefined) task.title = title;
-  if (description !== undefined) task.description = description;
-  if (status !== undefined) task.status = status;
-  if (assigneeId !== undefined) task.assigneeId = assigneeId || null;
+  const { canEdit } = await authorizeWorkspaceAccess(String(task.submissionId), req);
+  if (!canEdit) throw forbidden('Only team members or submission owners can update tasks');
+
+  const { title, description, status, assigneeId } = req.body ?? {};
+  if (title !== undefined) {
+    if (typeof title !== 'string' || !title.trim()) throw validationError('Invalid task title');
+    task.title = title.trim().slice(0, 200);
+  }
+  if (description !== undefined && typeof description === 'string') {
+    task.description = description.trim().slice(0, 2000);
+  }
+  if (status !== undefined) {
+    if (!ALLOWED_TASK_STATUSES.includes(status)) {
+      throw validationError(`Status must be one of: ${ALLOWED_TASK_STATUSES.join(', ')}`);
+    }
+    task.status = status;
+  }
+  if (assigneeId !== undefined) {
+    task.assigneeId = assigneeId && mongoose.isValidObjectId(assigneeId) ? assigneeId : null;
+  }
 
   await task.save();
 
   await WorkspaceActivity.create({
     submissionId: task.submissionId,
-    userId: req.user.userId,
+    userId: req.user!.userId,
     action: 'task_updated',
-    description: `updated task "${task.title}" to ${status}`
+    description: `updated task "${task.title}"${status ? ` to ${status}` : ''}`
   });
 
-  const populatedTask = await task.populate('assigneeId', 'name email avatar');
-
+  const populatedTask = await task.populate('assigneeId', 'name avatar');
   res.status(200).json({ success: true, message: 'Task updated', data: populatedTask });
 }
 
 export async function deleteTask(req: Request, res: Response): Promise<void> {
-  if (!req.user) {
-    throw unauthorized('Authentication required');
-  }
-
   const { taskId } = req.params;
+  if (!mongoose.isValidObjectId(taskId)) throw validationError('Invalid task ID');
+
   const task = await WorkspaceTask.findById(taskId);
-  if (!task) {
-    throw new AppError('Task not found', 404, 'TASK_NOT_FOUND');
-  }
+  if (!task) throw notFound('Task not found');
+
+  const { canEdit } = await authorizeWorkspaceAccess(String(task.submissionId), req);
+  if (!canEdit) throw forbidden('Only team members or submission owners can delete tasks');
 
   const title = task.title;
   const submissionId = task.submissionId;
-
   await WorkspaceTask.findByIdAndDelete(taskId);
 
   await WorkspaceActivity.create({
     submissionId,
-    userId: req.user.userId,
+    userId: req.user!.userId,
     action: 'task_deleted',
     description: `deleted task "${title}"`
   });
 
-  res.status(200).json({ success: true, message: 'Task deleted successfully' });
+  res.status(200).json({ success: true, message: 'Task deleted successfully', data: null });
 }
 
 export async function createComment(req: Request, res: Response): Promise<void> {
-  if (!req.user) {
-    throw unauthorized('Authentication required');
-  }
-
   const { submissionId } = req.params;
-  const { content, attachments, parentCommentId } = req.body;
+  await authorizeWorkspaceAccess(submissionId, req);
 
-  if (!content) {
-    throw new AppError('Content is required', 400, 'BAD_REQUEST');
+  const content = typeof req.body?.content === 'string' ? req.body.content.trim() : '';
+  if (!content || content.length > 5000) {
+    throw validationError('Comment content is required (max 5000 characters)');
   }
+  const attachments = Array.isArray(req.body?.attachments)
+    ? req.body.attachments.filter((a: unknown): a is string => typeof a === 'string').slice(0, 10)
+    : [];
+  const parentCommentId =
+    req.body?.parentCommentId && mongoose.isValidObjectId(req.body.parentCommentId) ? req.body.parentCommentId : null;
 
   const comment = await WorkspaceComment.create({
     submissionId,
-    userId: req.user.userId,
+    userId: req.user!.userId,
     content,
-    attachments: attachments || [],
-    parentCommentId: parentCommentId || null
+    attachments,
+    parentCommentId
   });
 
   await WorkspaceActivity.create({
     submissionId,
-    userId: req.user.userId,
+    userId: req.user!.userId,
     action: 'comment_added',
     description: 'added a comment'
   });
 
-  const populatedComment = await comment.populate('userId', 'name email avatar');
+  const populatedComment = await comment.populate('userId', 'name avatar');
+
+  const io = req.app.get('io');
+  io?.of('/chat').to(`workspace:${submissionId}`).emit('workspace_comment', populatedComment);
 
   res.status(201).json({ success: true, message: 'Comment posted', data: populatedComment });
 }
 
 export async function createVersion(req: Request, res: Response): Promise<void> {
-  if (!req.user || req.user.role !== 'innovator') {
-    throw forbidden('Only innovators can publish versions');
-  }
-
   const { submissionId } = req.params;
-  const { title, description, solutionUrl, githubUrl, changeSummary } = req.body;
-
-  const submission = await Submission.findById(submissionId);
-  if (!submission) {
-    throw new AppError('Submission not found', 404, 'SUBMISSION_NOT_FOUND');
+  const { submission, canEdit } = await authorizeWorkspaceAccess(submissionId, req);
+  if (!canEdit || req.user!.role === 'company') {
+    throw forbidden('Only submission owners or team members can publish versions');
   }
 
-  // Count past versions to get the next version number
-  const versionCount = await SubmissionVersion.countDocuments({ submissionId });
-  const nextVersion = versionCount + 1;
+  const challenge = await Challenge.findById(submission.challengeId).select('deadline').lean();
+  if (!challenge || new Date(challenge.deadline).getTime() < Date.now()) {
+    throw new AppError('Challenge deadline has passed; new versions cannot be published', 400, 'DEADLINE_PASSED');
+  }
 
-  // Archive current state of the submission before modifying it
+  const { title, description, solutionUrl, githubUrl, changeSummary } = req.body ?? {};
+  const lastVersion = await SubmissionVersion.findOne({ submissionId }).sort({ version: -1 }).select('version').lean() as any;
+  const archiveVersionNumber = (lastVersion?.version ?? 0) + 1;
+
   await SubmissionVersion.create({
     submissionId,
-    version: versionCount, // Archiving as version 'versionCount'
+    version: archiveVersionNumber,
     title: submission.title,
     description: submission.description,
     solutionUrl: submission.solutionUrl || '',
@@ -222,57 +233,55 @@ export async function createVersion(req: Request, res: Response): Promise<void> 
     videoUrl: submission.videoUrl || '',
     pdfUrl: submission.pdfUrl || '',
     files: submission.files || [],
-    changeSummary: changeSummary || `Archived version ${versionCount}`
+    changeSummary: typeof changeSummary === 'string' && changeSummary.trim()
+      ? changeSummary.trim().slice(0, 500)
+      : `Archived version ${archiveVersionNumber}`
   });
 
-  // Handle new uploaded files if any
   const files = req.files;
-  let pdf: Express.Multer.File | undefined;
-  let video: Express.Multer.File | undefined;
-  let image: Express.Multer.File | undefined;
-  let code: Express.Multer.File | undefined;
+  let pdfUrl: string | undefined;
+  let videoUrl: string | undefined;
+  let imageUrl: string | undefined;
+  let codeUrl: string | undefined;
 
-  if (files) {
-    if (Array.isArray(files)) {
-      pdf = files.find((file) => file.mimetype === 'application/pdf');
-      video = files.find((file) => file.mimetype.startsWith('video/'));
-      image = files.find((file) => file.mimetype.startsWith('image/'));
-      code = files.find((file) => file.originalname.endsWith('.zip'));
-    } else {
-      const filesMap = files as { [fieldname: string]: Express.Multer.File[] };
-      pdf = filesMap.pdf?.[0];
-      video = filesMap.video?.[0];
-      image = filesMap.image?.[0];
-      code = filesMap.code?.[0];
+  if (files && !Array.isArray(files)) {
+    const filesMap = files as { [fieldname: string]: Express.Multer.File[] };
+    if (filesMap.pdf?.[0]) {
+      pdfUrl = await uploadPDF(filesMap.pdf[0].buffer, makeSafeUploadId(req.user!.userId, filesMap.pdf[0].originalname));
+    }
+    if (filesMap.video?.[0]) {
+      videoUrl = await uploadVideo(filesMap.video[0].buffer, makeSafeUploadId(req.user!.userId, filesMap.video[0].originalname));
+    }
+    if (filesMap.image?.[0]) {
+      imageUrl = await uploadImage(filesMap.image[0].buffer, makeSafeUploadId(req.user!.userId, filesMap.image[0].originalname));
+    }
+    if (filesMap.code?.[0]) {
+      const uploaded = await uploadFile(filesMap.code[0].buffer, {
+        folder: 'open-innovation-marketplace/code',
+        publicId: makeSafeUploadId(req.user!.userId, filesMap.code[0].originalname),
+        resourceType: 'raw'
+      });
+      codeUrl = uploaded.secure_url;
     }
   }
 
-  const pdfUrl = pdf ? await uploadPDF(pdf.buffer, pdf.originalname) : undefined;
-  const videoUrl = video ? await uploadVideo(video.buffer, video.originalname) : undefined;
-  const imageUrl = image ? await uploadImage(image.buffer, image.originalname) : undefined;
-  const codeUrl = code ? await uploadFile(code.buffer, { folder: 'open-innovation-marketplace/code', publicId: code.originalname, resourceType: 'raw' }) : undefined;
-
-  // Build files array
-  const newUploadedFiles = [pdfUrl, videoUrl, imageUrl, codeUrl?.secure_url].filter((entry): entry is string => Boolean(entry));
-  const updatedFiles = newUploadedFiles.length > 0 ? newUploadedFiles : submission.files;
-
-  // Update submission values
-  submission.title = title || submission.title;
-  submission.description = description || submission.description;
-  submission.solutionUrl = solutionUrl || submission.solutionUrl;
-  submission.githubUrl = githubUrl || submission.githubUrl;
+  const newUploadedFiles = [pdfUrl, videoUrl, imageUrl, codeUrl].filter((e): e is string => Boolean(e));
+  if (typeof title === 'string' && title.trim()) submission.title = title.trim().slice(0, 200);
+  if (typeof description === 'string' && description.trim()) submission.description = description.trim().slice(0, 10000);
+  if (typeof solutionUrl === 'string') submission.solutionUrl = solutionUrl.trim();
+  if (typeof githubUrl === 'string') submission.githubUrl = githubUrl.trim();
   if (videoUrl) submission.videoUrl = videoUrl;
   if (pdfUrl) submission.pdfUrl = pdfUrl;
-  submission.files = updatedFiles;
+  if (newUploadedFiles.length > 0) submission.files = newUploadedFiles;
 
   await submission.save();
 
   await WorkspaceActivity.create({
     submissionId,
-    userId: req.user.userId,
+    userId: req.user!.userId,
     action: 'version_created',
-    description: `released version #${nextVersion}: ${changeSummary || 'Minor updates'}`
+    description: `released version #${archiveVersionNumber + 1}`
   });
 
-  res.status(200).json({ success: true, message: `Version #${nextVersion} created`, data: submission });
+  res.status(200).json({ success: true, message: `Version #${archiveVersionNumber + 1} created`, data: submission });
 }

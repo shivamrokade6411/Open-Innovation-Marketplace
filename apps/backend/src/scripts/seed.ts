@@ -144,6 +144,9 @@ const innovatorsData = [
 ];
 
 async function seed() {
+  if (process.env.NODE_ENV === 'production' && process.env.ALLOW_DESTRUCTIVE_SEED !== 'true') {
+    throw new Error('Refusing to run destructive seed script in production without ALLOW_DESTRUCTIVE_SEED=true');
+  }
   try {
     console.log('Connecting to database for seeding...');
     await connectDatabase();

@@ -94,7 +94,7 @@ export default function GradingPanel({ submissionId, onGradeClick }: GradingPane
             AI Grading Results
           </h3>
           <p className="text-sm text-slate-400 mt-1">
-            {result ? 'Powered by Claude AI' : 'No grading available yet'}
+            {result ? 'Advisory AI feedback (OpenAI) — human judges decide final scores' : 'No advisory AI feedback available yet'}
           </p>
         </div>
         {!result && (

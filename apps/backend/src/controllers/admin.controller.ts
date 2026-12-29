@@ -1,142 +1,230 @@
 /*
- * Purpose: Platform administrator actions controller.
- * Author: Antigravity Pair Programmer
- * Date: 2026-08-14
+ * Purpose: Platform administrator actions controller with strict validation, safe pagination, and real aggregations.
  */
 
 import type { Request, Response } from 'express';
+import mongoose from 'mongoose';
 import { User } from '../models/User.model';
 import { Company } from '../models/Company.model';
 import { Challenge } from '../models/Challenge.model';
 import { Submission } from '../models/Submission.model';
 import { Payment } from '../models/Payment.model';
-import { AppError, forbidden } from '../middleware/errorHandler.middleware';
+import { AppError, notFound, validationError } from '../middleware/errorHandler.middleware';
+import { parsePagination, safeRegex } from '../utils/security.utils';
 
-// Get list of users (Moderator View)
+const ALLOWED_CHALLENGE_STATUSES = ['draft', 'active', 'review', 'completed', 'cancelled'];
+const ALLOWED_SUBMISSION_STATUSES = ['submitted', 'underReview', 'shortlisted', 'winner', 'rejected'];
+const ALLOWED_VERIFICATION_STATUSES = ['pending', 'verified', 'rejected'];
+
 export async function getUsers(req: Request, res: Response): Promise<void> {
-  if (!req.user || req.user.role !== 'admin') {
-    throw forbidden('Only admins can view user records');
+  const { page, limit, skip } = parsePagination(req.query.page, req.query.limit, 25, 100);
+  const filter: Record<string, unknown> = {};
+
+  if (req.query.search) {
+    const regex = safeRegex(String(req.query.search), 100);
+    filter.$or = [{ name: regex }, { email: regex }];
+  }
+  if (req.query.role && ['admin', 'company', 'innovator'].includes(String(req.query.role))) {
+    filter.role = String(req.query.role);
   }
 
-  const { search } = req.query;
-  const filter: any = {};
-  if (search) {
-    filter.name = { $regex: String(search), $options: 'i' };
-  }
+  const [total, users, companies] = await Promise.all([
+    User.countDocuments(filter),
+    User.find(filter)
+      .select('name email role avatar innovationScore isVerified isActive createdAt updatedAt')
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit)
+      .lean(),
+    Company.find().select('userId companyName slug verificationStatus industry').lean()
+  ]);
 
-  const users = await User.find(filter).select('-password').sort({ createdAt: -1 }).lean();
-  res.status(200).json({ success: true, data: users });
+  const companyByUser = new Map(companies.map((c) => [String(c.userId), c]));
+  const enriched = users.map((u) => {
+    const company = companyByUser.get(String(u._id));
+    return {
+      ...u,
+      id: String(u._id),
+      company: company
+        ? {
+            _id: String(company._id),
+            companyName: company.companyName,
+            slug: company.slug,
+            verificationStatus: company.verificationStatus,
+            industry: company.industry
+          }
+        : null
+    };
+  });
+
+  res.status(200).json({
+    success: true,
+    data: enriched,
+    meta: { page, limit, total, pages: Math.ceil(total / limit) }
+  });
 }
 
-// Toggle/set company profile verification status
 export async function verifyCompany(req: Request, res: Response): Promise<void> {
-  if (!req.user || req.user.role !== 'admin') {
-    throw forbidden('Only admins can verify companies');
-  }
-
   const { companyId } = req.params;
-  const { status } = req.body; // 'pending' | 'verified' | 'rejected'
+  const { status } = req.body;
 
-  if (!status || !['pending', 'verified', 'rejected'].includes(status)) {
+  if (!mongoose.isValidObjectId(companyId)) {
+    throw validationError('Invalid company ID');
+  }
+  if (!status || !ALLOWED_VERIFICATION_STATUSES.includes(status)) {
     throw new AppError('Invalid verification status', 400, 'INVALID_VERIFICATION_STATUS');
   }
 
-  const company = await Company.findById(companyId);
+  // Accept either Company._id or User._id for backward compatibility
+  let company = await Company.findById(companyId);
   if (!company) {
-    throw new AppError('Company profile not found', 404, 'COMPANY_NOT_FOUND');
+    company = await Company.findOne({ userId: companyId });
+  }
+  if (!company) {
+    throw notFound('Company profile not found');
   }
 
   company.verificationStatus = status;
   await company.save();
 
-  res.status(200).json({ success: true, data: company });
+  res.status(200).json({ success: true, message: `Company marked as ${status}`, data: company });
 }
 
-// Moderate challenge (active / draft / deleted)
 export async function moderateChallenge(req: Request, res: Response): Promise<void> {
-  if (!req.user || req.user.role !== 'admin') {
-    throw forbidden('Only admins can moderate challenges');
-  }
-
   const { challengeId } = req.params;
-  const { status } = req.body; // 'active' | 'draft' | 'completed'
+  const { status } = req.body;
 
-  const challenge = await Challenge.findById(challengeId);
-  if (!challenge) {
-    throw new AppError('Challenge not found', 404, 'CHALLENGE_NOT_FOUND');
+  if (!mongoose.isValidObjectId(challengeId)) {
+    throw validationError('Invalid challenge ID');
+  }
+  if (!status || !ALLOWED_CHALLENGE_STATUSES.includes(status)) {
+    throw validationError(`Invalid challenge status. Allowed: ${ALLOWED_CHALLENGE_STATUSES.join(', ')}`);
   }
 
-  challenge.status = status;
-  await challenge.save();
+  const challenge = await Challenge.findByIdAndUpdate(challengeId, { status }, { new: true });
+  if (!challenge) {
+    throw notFound('Challenge not found');
+  }
 
-  res.status(200).json({ success: true, data: challenge });
+  res.status(200).json({ success: true, message: `Challenge updated to ${status}`, data: challenge });
 }
 
-// Moderate submission (flag / approve / block)
 export async function moderateSubmission(req: Request, res: Response): Promise<void> {
-  if (!req.user || req.user.role !== 'admin') {
-    throw forbidden('Only admins can moderate submissions');
-  }
-
   const { submissionId } = req.params;
   const { status } = req.body;
 
-  const submission = await Submission.findById(submissionId);
+  if (!mongoose.isValidObjectId(submissionId)) {
+    throw validationError('Invalid submission ID');
+  }
+  if (!status || !ALLOWED_SUBMISSION_STATUSES.includes(status)) {
+    throw validationError(`Invalid submission status. Allowed: ${ALLOWED_SUBMISSION_STATUSES.join(', ')}`);
+  }
+
+  const submission = await Submission.findByIdAndUpdate(submissionId, { status }, { new: true });
   if (!submission) {
-    throw new AppError('Submission not found', 404, 'SUBMISSION_NOT_FOUND');
+    throw notFound('Submission not found');
   }
 
-  submission.status = status;
-  await submission.save();
-
-  res.status(200).json({ success: true, data: submission });
+  res.status(200).json({ success: true, message: `Submission updated to ${status}`, data: submission });
 }
 
-// Get payment audit trails
 export async function getPaymentsList(req: Request, res: Response): Promise<void> {
-  if (!req.user || req.user.role !== 'admin') {
-    throw forbidden('Only admins can audit payment histories');
-  }
-
-  const payments = await Payment.find()
-    .populate('userId', 'name email')
-    .sort({ createdAt: -1 })
-    .lean();
-
-  res.status(200).json({ success: true, data: payments });
-}
-
-// Retrieve general platform statistics
-export async function getPlatformAnalytics(req: Request, res: Response): Promise<void> {
-  if (!req.user || req.user.role !== 'admin') {
-    throw forbidden('Only admins can review platform metrics');
-  }
-
-  const [usersCount, companiesCount, challengesCount, submissionsCount, payments] = await Promise.all([
-    User.countDocuments(),
-    Company.countDocuments(),
-    Challenge.countDocuments(),
-    Submission.countDocuments(),
-    Payment.find({ status: { $in: ['success', 'funded', 'released'] } }).lean()
+  const { page, limit, skip } = parsePagination(req.query.page, req.query.limit, 25, 100);
+  const [total, payments] = await Promise.all([
+    Payment.countDocuments(),
+    Payment.find().populate('userId', 'name email').sort({ createdAt: -1 }).skip(skip).limit(limit).lean()
   ]);
 
-  const totalPrizeFunded = payments
-    .filter((p) => p.type === 'prize')
-    .reduce((sum, p) => sum + p.amount, 0);
+  res.status(200).json({
+    success: true,
+    data: payments,
+    meta: { page, limit, total, pages: Math.ceil(total / limit) }
+  });
+}
 
-  const activeChallenges = await Challenge.countDocuments({ status: 'active' });
+export async function getPlatformAnalytics(_req: Request, res: Response): Promise<void> {
+  const sixMonthsAgo = new Date();
+  sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 5);
+  sixMonthsAgo.setDate(1);
+  sixMonthsAgo.setHours(0, 0, 0, 0);
+
+  const [
+    usersCount,
+    innovatorsCount,
+    companiesCount,
+    verifiedCompaniesCount,
+    challengesCount,
+    activeChallenges,
+    submissionsCount,
+    submissionStatusAgg,
+    monthlyUsersAgg,
+    monthlySubmissionsAgg
+  ] = await Promise.all([
+    User.countDocuments(),
+    User.countDocuments({ role: 'innovator' }),
+    Company.countDocuments(),
+    Company.countDocuments({ verificationStatus: 'verified' }),
+    Challenge.countDocuments(),
+    Challenge.countDocuments({ status: 'active' }),
+    Submission.countDocuments(),
+    Submission.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }]),
+    User.aggregate([
+      { $match: { createdAt: { $gte: sixMonthsAgo } } },
+      {
+        $group: {
+          _id: { $dateToString: { format: '%Y-%m', date: '$createdAt' } },
+          users: { $sum: 1 }
+        }
+      },
+      { $sort: { _id: 1 } }
+    ]),
+    Submission.aggregate([
+      { $match: { createdAt: { $gte: sixMonthsAgo } } },
+      {
+        $group: {
+          _id: { $dateToString: { format: '%Y-%m', date: '$createdAt' } },
+          submissions: { $sum: 1 }
+        }
+      },
+      { $sort: { _id: 1 } }
+    ])
+  ]);
+
+  const submissionBreakdown: Record<string, number> = {};
+  for (const row of submissionStatusAgg) {
+    submissionBreakdown[String(row._id)] = row.count;
+  }
+
+  const usersByMonth = new Map(monthlyUsersAgg.map((r: any) => [String(r._id), r.users]));
+  const subsByMonth = new Map(monthlySubmissionsAgg.map((r: any) => [String(r._id), r.submissions]));
+  const activitySeries: Array<{ month: string; users: number; submissions: number }> = [];
+  for (let i = 5; i >= 0; i -= 1) {
+    const d = new Date();
+    d.setMonth(d.getMonth() - i);
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    const label = d.toLocaleString('en-US', { month: 'short' });
+    activitySeries.push({
+      month: label,
+      users: usersByMonth.get(key) ?? 0,
+      submissions: subsByMonth.get(key) ?? 0
+    });
+  }
 
   res.status(200).json({
     success: true,
     data: {
       metrics: {
         users: usersCount,
+        innovators: innovatorsCount,
         companies: companiesCount,
+        verifiedCompanies: verifiedCompaniesCount,
         challenges: challengesCount,
         activeChallenges,
         submissions: submissionsCount,
-        totalEarningsUSD: totalPrizeFunded
-      }
+        submissionBreakdown,
+        paymentsEnabled: false
+      },
+      activitySeries
     }
   });
 }

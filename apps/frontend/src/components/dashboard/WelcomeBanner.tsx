@@ -7,7 +7,7 @@ import { RootState } from '../../store';
 import { Button } from '../ui/Button';
 
 export function WelcomeBanner(): JSX.Element {
-  const user = useSelector((state: RootState) => state.auth.user) || { name: 'Shivam Rokade' };
+  const user = useSelector((state: RootState) => state.auth.user);
 
   const getGreeting = () => {
     const hours = new Date().getHours();
@@ -17,8 +17,7 @@ export function WelcomeBanner(): JSX.Element {
   };
 
   const getFormattedDate = () => {
-    // Current date from meta or local machine
-    return new Date('2026-06-29').toLocaleDateString('en-US', {
+    return new Date().toLocaleDateString('en-US', {
       weekday: 'long',
       year: 'numeric',
       month: 'long',
@@ -44,7 +43,7 @@ export function WelcomeBanner(): JSX.Element {
             Platform Update
           </span>
           <h1 className="text-2xl md:text-3xl font-black tracking-tight">
-            {getGreeting()}, {user.name.split(' ')[0]}!
+            {getGreeting()}, {user?.name?.split(' ')[0] ?? 'Innovator'}!
           </h1>
           <p className="text-sm font-medium text-slate-100/90 leading-relaxed max-w-lg">
             Welcome back to the command center. Here is your platform overview for today, <span className="font-bold underline decoration-amber-400 decoration-2">{getFormattedDate()}</span>. Keep building something amazing!

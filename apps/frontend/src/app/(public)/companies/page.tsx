@@ -1,66 +1,23 @@
-/*
- * Purpose: Companies directory page listing and search.
- * Author: Antigravity Pair Programmer
- * Date: 2026-07-04
- */
-
-import type { Metadata } from 'next';
+import { Metadata } from 'next';
 import { CompanyGrid } from '../../../components/companies/CompanyGrid';
 import type { Company } from '../../../components/companies/CompanyCard';
 
 export const metadata: Metadata = {
   title: 'Companies - Open Innovation Marketplace',
-  description: 'Explore leading companies and enterprise innovators driving challenges and developer ecosystem programs.'
+  description: 'Explore verified companies and organizations launching innovation challenges.'
 };
-
-const MOCK_COMPANIES: Company[] = [
-  {
-    id: '1',
-    name: 'InnoTech Solutions',
-    description: 'Empowering enterprise digital transformation through scalable AI agent networks and robust cloud integrations.',
-    tags: ['Artificial Intelligence', 'Cloud Infrastructure', 'Enterprise'],
-    slug: 'innotech-solutions'
-  },
-  {
-    id: '2',
-    name: 'CryptoVault Labs',
-    description: 'Pioneering the future of secure, decentralized key management and institutional-grade escrow protocols.',
-    tags: ['Blockchain', 'Security', 'Cryptography'],
-    slug: 'cryptovault-labs'
-  },
-  {
-    id: '3',
-    name: 'BioSynthetix',
-    description: 'Accelerating computational drug discovery and genetic sequencing platforms using advanced ML model pipelines.',
-    tags: ['Biotech', 'Machine Learning', 'HealthTech'],
-    slug: 'biosynthetix'
-  },
-  {
-    id: '4',
-    name: 'Apex Autonomous',
-    description: 'Building next-generation simulation modeling environments for autonomous vehicle fleets and drones.',
-    tags: ['Robotics', 'Simulation', 'Automotive'],
-    slug: 'apex-autonomous'
-  },
-  {
-    id: '5',
-    name: 'GreenPulse Energy',
-    description: 'Providing real-time telemetry analytics and smart grid optimization algorithms for solar power plants.',
-    tags: ['CleanTech', 'IoT', 'Analytics'],
-    slug: 'greenpulse-energy'
-  }
-];
 
 export const dynamic = 'force-dynamic';
 
 export default async function CompaniesPage(): Promise<JSX.Element> {
   let companies: Company[] = [];
+  let loadError = false;
   try {
     const backendUrl = (process.env.NEXT_PUBLIC_BACKEND_URL ?? 'http://localhost:5000').replace(/\/+$/, '');
     const res = await fetch(`${backendUrl}/api/companies`, { next: { revalidate: 60 } });
     if (res.ok) {
       const json = await res.json();
-      if (json.success && Array.isArray(json.data) && json.data.length > 0) {
+      if (json.success && Array.isArray(json.data)) {
         companies = json.data.map((c: any) => ({
           id: String(c._id),
           name: c.companyName,
@@ -70,12 +27,12 @@ export default async function CompaniesPage(): Promise<JSX.Element> {
           slug: c.slug || ''
         }));
       }
+    } else {
+      loadError = true;
     }
-  } catch (err) {
-    console.error('Failed to fetch companies:', err);
+  } catch {
+    loadError = true;
   }
-
-  const displayCompanies = companies.length > 0 ? companies : MOCK_COMPANIES;
 
   return (
     <div className="mx-auto max-w-7xl px-6 py-16 sm:py-24 lg:px-8">
@@ -84,10 +41,23 @@ export default async function CompaniesPage(): Promise<JSX.Element> {
           Companies
         </h1>
         <p className="mt-4 text-base text-slate-600 dark:text-slate-400">
-          Partner with leading industry organizations, corporate sponsors, and high-growth startups launching innovation challenges.
+          Partner with verified organizations and startups launching innovation challenges.
         </p>
         <div className="mt-12">
-          <CompanyGrid initialCompanies={displayCompanies} />
+          {loadError ? (
+            <div className="rounded-2xl border border-red-500/20 bg-red-500/10 p-8 text-center text-sm text-red-500">
+              Unable to load companies from the backend right now. Please try again shortly.
+            </div>
+          ) : companies.length === 0 ? (
+            <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900/50 p-12 text-center">
+              <p className="text-base font-semibold text-slate-900 dark:text-white">No verified companies yet</p>
+              <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
+                Verified partner organizations will appear here once approved by an administrator.
+              </p>
+            </div>
+          ) : (
+            <CompanyGrid initialCompanies={companies} />
+          )}
         </div>
       </div>
     </div>

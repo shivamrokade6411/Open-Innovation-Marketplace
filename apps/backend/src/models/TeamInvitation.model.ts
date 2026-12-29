@@ -16,6 +16,9 @@ const teamInvitationSchema = new Schema<any>(
   { timestamps: true }
 );
 
-teamInvitationSchema.index({ teamId: 1, inviteeId: 1 }, { unique: true });
+teamInvitationSchema.index(
+  { teamId: 1, inviteeId: 1 },
+  { unique: true, partialFilterExpression: { status: 'pending' } }
+);
 
 export const TeamInvitation: mongoose.Model<any> = mongoose.models.TeamInvitation || mongoose.model<any>('TeamInvitation', teamInvitationSchema);

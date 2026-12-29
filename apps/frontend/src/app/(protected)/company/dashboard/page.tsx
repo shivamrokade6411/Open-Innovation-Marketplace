@@ -159,7 +159,7 @@ export default function CompanyDashboard(): JSX.Element {
                       challenge.status === 'active'
                         ? 'bg-emerald-400/10 text-emerald-400 border border-emerald-400/25'
                         : challenge.status === 'draft'
-                        ? 'bg-yellow-450/10 text-yellow-405 border border-yellow-405/25'
+                        ? 'bg-amber-400/10 text-amber-400 border border-amber-400/25'
                         : 'bg-white/10 text-white/60 border border-white/5'
                     }`}>
                       {challenge.status}

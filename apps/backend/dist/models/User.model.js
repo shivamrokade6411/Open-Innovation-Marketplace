@@ -1,8 +1,6 @@
 "use strict";
 /*
  * Purpose: User persistence model and auth helpers.
- * Author: Copilot
- * Date: 2026-06-28
  */
 var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
     if (k2 === undefined) k2 = k;
@@ -47,18 +45,22 @@ const mongoose_1 = __importStar(require("mongoose"));
 const jwt_utils_1 = require("../utils/jwt.utils");
 const userSchema = new mongoose_1.Schema({
     name: { type: String, required: true, trim: true },
-    email: { type: String, required: true, unique: true, lowercase: true, index: true, trim: true },
+    email: { type: String, required: true, unique: true, lowercase: true, trim: true },
     passwordHash: { type: String, required: true, select: false },
-    role: { type: String, enum: ['admin', 'company', 'innovator'], required: true, default: 'innovator' },
-    avatar: { type: String },
-    innovationScore: { type: Number, default: 0, index: true },
+    role: { type: String, enum: ['admin', 'company', 'innovator'], required: true, default: 'innovator', index: true },
+    avatar: { type: String, default: '' },
+    innovationScore: { type: Number, default: 0 },
     isVerified: { type: Boolean, default: false },
     isActive: { type: Boolean, default: true },
     verificationToken: { type: String, select: false },
-    refreshTokens: { type: [String], default: [] }
+    verificationTokenExpires: { type: Date, select: false },
+    passwordResetToken: { type: String, select: false },
+    passwordResetExpires: { type: Date, select: false },
+    refreshTokens: { type: [String], default: [], select: false }
 }, { timestamps: true });
-userSchema.index({ role: 1 });
 userSchema.index({ innovationScore: -1 });
+userSchema.index({ passwordResetToken: 1 }, { sparse: true });
+userSchema.index({ verificationToken: 1 }, { sparse: true });
 userSchema.pre('save', async function hashPassword(next) {
     try {
         if (!this.isModified('passwordHash')) {
@@ -100,6 +102,6 @@ userSchema.methods.fullProfile = function fullProfileMethod() {
     return `${this.name} (${this.role})`;
 };
 userSchema.static('findByEmail', async function findByEmail(email) {
-    return this.findOne({ email }).select('+passwordHash').exec();
+    return this.findOne({ email: email.toLowerCase().trim() }).select('+passwordHash +refreshTokens').exec();
 });
 exports.User = (mongoose_1.default.models.User || mongoose_1.default.model('User', userSchema));

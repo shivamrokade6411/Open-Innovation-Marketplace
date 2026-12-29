@@ -1,106 +1,112 @@
 /*
- * Purpose: Real-time submissions tracking via Socket.io.
- * Author: Copilot
- * Date: 2026-07-01
+ * Purpose: Authenticated Live Submissions Tracker Socket.io namespace.
  */
 
-import type { Server as SocketIOServer, Socket } from 'socket.io';
+import mongoose from 'mongoose';
+import type { Server } from 'socket.io';
 import { Submission } from '../models/Submission.model';
+import { Challenge } from '../models/Challenge.model';
+import { Company } from '../models/Company.model';
+import { authenticateSocket } from './socketAuth';
 
-export function registerSubmissionsNamespace(io: SocketIOServer): void {
-  const nsp = io.of('/submissions');
+export function registerSubmissionsNamespace(io: Server): void {
+  const submissionsNs = io.of('/submissions');
+  submissionsNs.use(authenticateSocket);
 
-  nsp.on('connection', async (socket: Socket) => {
-    // User joins a challenge room to watch submissions for that challenge
-    socket.on('join-challenge', async (challengeId: string) => {
+  submissionsNs.on('connection', (socket) => {
+    const userId = String(socket.data.userId ?? '');
+    const role = String(socket.data.user?.role ?? '');
+
+    socket.on('subscribe-challenge', async (challengeId: string) => {
       try {
-        socket.join(`challenge-${challengeId}`);
+        if (!mongoose.isValidObjectId(challengeId)) return;
+        await socket.join(`challenge:${challengeId}`);
 
-        // Send initial count of live submissions
-        const liveCount = await Submission.countDocuments({
+        const counts = await Submission.aggregate([
+          { $match: { challengeId: new mongoose.Types.ObjectId(challengeId) } },
+          { $group: { _id: '$status', count: { $sum: 1 } } }
+        ]);
+        const byStatus: Record<string, number> = {};
+        for (const row of counts) byStatus[String(row._id)] = row.count;
+        socket.emit('live-count-update', {
           challengeId,
-          status: { $in: ['submitted', 'underReview'] }
-        });
-
-        socket.emit('initial-count', {
-          challengeId,
-          liveCount,
+          counts: {
+            draft: byStatus.submitted ?? 0,
+            inReview: byStatus.underReview ?? 0,
+            prototypeTest: byStatus.shortlisted ?? 0,
+            accepted: byStatus.winner ?? 0,
+            rejected: byStatus.rejected ?? 0
+          },
           timestamp: new Date()
         });
-      } catch (error) {
-        socket.emit('error', { message: 'Failed to join challenge room' });
+      } catch {
+        // Ignore
       }
     });
 
-    // Leave challenge room
-    socket.on('leave-challenge', (challengeId: string) => {
-      socket.leave(`challenge-${challengeId}`);
+    socket.on('unsubscribe-challenge', (challengeId: string) => {
+      void socket.leave(`challenge:${challengeId}`);
     });
 
-    // Get paginated submissions for a challenge
-    socket.on('get-submissions', async (data: { challengeId: string; page: number; limit: number }) => {
+    socket.on('request-submissions-page', async (data: { challengeId: string; page?: number; limit?: number; status?: string[] }) => {
       try {
-        const skip = (data.page - 1) * data.limit;
-        const submissions = await Submission.find({ challengeId: data.challengeId })
-          .select('_id title status userId challengeId updatedAt score aiScore sandboxUrl')
-          .skip(skip)
-          .limit(data.limit)
-          .sort({ updatedAt: -1 })
-          .populate('userId', 'name avatar');
+        const challengeId = data?.challengeId;
+        if (!mongoose.isValidObjectId(challengeId)) return;
 
-        const total = await Submission.countDocuments({ challengeId: data.challengeId });
+        // Only challenge owner or admin may receive full submission pages via socket
+        let isAuthorized = role === 'admin';
+        if (!isAuthorized && role === 'company') {
+          const challenge = await Challenge.findById(challengeId).select('companyId').lean();
+          const company = await Company.findOne({ userId }).select('_id').lean();
+          isAuthorized = Boolean(challenge && company && String(challenge.companyId) === String(company._id));
+        }
+        if (!isAuthorized) {
+          socket.emit('error_event', { message: 'Forbidden' });
+          return;
+        }
 
-        socket.emit('submissions-list', {
+        const page = Math.max(1, Number(data.page ?? 1));
+        const limit = Math.min(50, Math.max(1, Number(data.limit ?? 10)));
+        const query: Record<string, unknown> = { challengeId };
+        if (Array.isArray(data.status) && data.status.length > 0) {
+          query.status = { $in: data.status };
+        }
+
+        const [submissions, total] = await Promise.all([
+          Submission.find(query)
+            .select('_id title status userId updatedAt score aiScore githubUrl solutionUrl')
+            .skip((page - 1) * limit)
+            .limit(limit)
+            .sort({ updatedAt: -1 })
+            .populate('userId', 'name avatar')
+            .lean(),
+          Submission.countDocuments(query)
+        ]);
+
+        socket.emit('submissions-page-update', {
+          challengeId,
           submissions,
-          total,
-          page: data.page,
-          totalPages: Math.ceil(total / data.limit)
+          pagination: { page, limit, total, pages: Math.ceil(total / limit) }
         });
-      } catch (error) {
-        socket.emit('error', { message: 'Failed to fetch submissions' });
+      } catch {
+        socket.emit('error_event', { message: 'Failed to load submissions' });
       }
-    });
-
-    socket.on('disconnect', () => {
-      // cleanup
     });
   });
 }
 
-/**
- * Emit real-time update when submission status changes.
- * Call this from controller after status update.
- */
-export function emitSubmissionUpdate(
-  io: SocketIOServer,
-  challengeId: string,
-  submission: any
-): void {
-  io.of('/submissions').to(`challenge-${challengeId}`).emit('submission-updated', {
-    submission: {
-      _id: submission._id,
-      title: submission.title,
-      status: submission.status,
-      userId: submission.userId,
-      updatedAt: submission.updatedAt,
-      score: submission.score,
-      aiScore: submission.aiScore
-    },
+export function emitSubmissionUpdate(io: Server, challengeId: string, submission: unknown): void {
+  io.of('/submissions').to(`challenge:${challengeId}`).emit('submission_updated', {
+    challengeId,
+    submission,
     timestamp: new Date()
   });
 }
 
-/**
- * Emit live count update when new submission added.
- */
-export function emitLiveCountUpdate(
-  io: SocketIOServer,
-  challengeId: string,
-  count: number
-): void {
-  io.of('/submissions').to(`challenge-${challengeId}`).emit('live-count-updated', {
+export function emitLiveCountUpdate(io: Server, challengeId: string, counts: Record<string, number>): void {
+  io.of('/submissions').to(`challenge:${challengeId}`).emit('live-count-update', {
     challengeId,
-    liveCount: count,
+    counts,
     timestamp: new Date()
   });
 }

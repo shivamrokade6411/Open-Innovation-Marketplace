@@ -22,47 +22,42 @@ export interface BlogPost {
   tags?: string[];
 }
 
-const FALLBACK_POSTS: BlogPost[] = [
-  {
-    slug: 'innovation-marketplace-trends',
-    title: 'Innovation Marketplace Trends in 2026',
-    excerpt: 'Explore the shifting landscape of global developer ecosystems, open innovation challenges, and tokenized incentive models.',
-    publishedAt: '2026-07-04T12:00:00Z',
-    readTime: '3 min read',
-    category: 'Ecosystem',
-    tags: ['Decentralized', 'AI', 'Bounties']
-  },
-  {
-    slug: 'how-to-win-open-source-bounties',
-    title: 'How to Win Open Source Bounties: A Practical Guide',
-    excerpt: 'Key strategies, collaboration tips, and technical preparation steps to win enterprise innovation challenges.',
-    publishedAt: '2026-07-08T15:00:00Z',
-    readTime: '5 min read',
-    category: 'Guides',
-    tags: ['Development', 'Career', 'Strategy']
-  },
-  {
-    slug: 'ai-powered-code-evaluation',
-    title: 'AI-Powered Code Evaluation: The Future of Grading',
-    excerpt: 'An inside look at how static and dynamic analysis models are rating complex code submissions at scale.',
-    publishedAt: '2026-07-10T10:00:00Z',
-    readTime: '4 min read',
-    category: 'Technology',
-    tags: ['AI', 'Automation', 'Mongoose']
-  }
-];
-
 export function BlogList(): JSX.Element {
-  // Query blog posts from backend api
-  const { data: serverPosts } = useQuery<BlogPost[]>({
+  const { data: serverPosts, isLoading, isError } = useQuery<BlogPost[]>({
     queryKey: ['blog-posts'],
     queryFn: async () => {
       const res = await api.get('/api/blog');
-      return res.data.data;
+      return res.data?.data ?? [];
     }
   });
 
-  const posts = serverPosts && serverPosts.length > 0 ? serverPosts : FALLBACK_POSTS;
+  if (isLoading) {
+    return (
+      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 w-full">
+        {[1, 2, 3].map((n) => (
+          <div key={n} className="h-56 animate-pulse rounded-2xl border border-white/10 bg-white/5" />
+        ))}
+      </div>
+    );
+  }
+
+  if (isError) {
+    return (
+      <div className="rounded-2xl border border-red-500/20 bg-red-500/10 p-8 text-center text-sm text-red-400">
+        Unable to load blog articles right now.
+      </div>
+    );
+  }
+
+  const posts = serverPosts ?? [];
+  if (posts.length === 0) {
+    return (
+      <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900/50 p-12 text-center">
+        <p className="text-base font-semibold text-slate-900 dark:text-white">No articles published yet</p>
+        <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">Check back soon for new engineering and innovation articles.</p>
+      </div>
+    );
+  }
 
   return (
     <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 w-full">

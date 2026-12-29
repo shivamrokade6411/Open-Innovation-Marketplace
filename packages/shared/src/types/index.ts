@@ -134,6 +134,7 @@ export interface IChallenge {
   attachments: string[];
   maxTeamSize?: number;
   industry?: string;
+  expectedSolution?: string;
   aiSummary?: string;
   createdAt: Date;
   updatedAt: Date;
@@ -141,12 +142,15 @@ export interface IChallenge {
 
 export interface ISubmissionAIFeedback {
   summary: string;
+  problemUnderstanding?: string;
+  technicalImplementation?: string;
   codeQuality: number;
   innovation: number;
   plagiarismScore: number;
   strengths?: string[];
   weaknesses?: string[];
   suggestions?: string[];
+  isAdvisory?: boolean;
 }
 
 export interface ISubmission {
@@ -159,6 +163,7 @@ export interface ISubmission {
   githubUrl?: string;
   videoUrl?: string;
   pdfUrl?: string;
+  sandboxUrl?: string;
   files: string[];
   techStack: string[];
   status: SubmissionStatus;
@@ -235,13 +240,19 @@ export interface ICertificate {
   challengeId: string;
   submissionId: string;
   certificateNumber: string;
+  hash?: string;
   type: CertificateType;
   issueDate: Date;
   qrCode: string;
   verificationUrl: string;
+  rewardAmount?: number;
+  rewardCurrency?: string;
+  payoutStatus?: 'pending' | 'processing' | 'completed' | 'failed';
+  txRef?: string | null;
   metadata: Record<string, unknown>;
   isRevoked: boolean;
   createdAt: Date;
+  updatedAt?: Date;
 }
 
 export interface IPayment {

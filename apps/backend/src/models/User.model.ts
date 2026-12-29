@@ -1,7 +1,5 @@
 /*
  * Purpose: User persistence model and auth helpers.
- * Author: Copilot
- * Date: 2026-06-28
  */
 
 import bcrypt from 'bcryptjs';
@@ -16,28 +14,40 @@ export interface IUserMethods {
   fullProfile(): string;
 }
 
-export interface IUserModel extends Model<IUser, object, IUserMethods> {
-  findByEmail(email: string): Promise<HydratedDocument<IUser, IUserMethods> | null>;
+export interface IUserDocument extends Omit<IUser, 'refreshTokens' | 'verificationToken'> {
+  verificationToken?: string;
+  verificationTokenExpires?: Date;
+  passwordResetToken?: string;
+  passwordResetExpires?: Date;
+  refreshTokens: string[];
 }
 
-const userSchema = new Schema<IUser, IUserModel, IUserMethods>(
+export interface IUserModel extends Model<IUserDocument, object, IUserMethods> {
+  findByEmail(email: string): Promise<HydratedDocument<IUserDocument, IUserMethods> | null>;
+}
+
+const userSchema = new Schema<IUserDocument, IUserModel, IUserMethods>(
   {
     name: { type: String, required: true, trim: true },
-    email: { type: String, required: true, unique: true, lowercase: true, index: true, trim: true },
+    email: { type: String, required: true, unique: true, lowercase: true, trim: true },
     passwordHash: { type: String, required: true, select: false },
-    role: { type: String, enum: ['admin', 'company', 'innovator'] satisfies UserRole[], required: true, default: 'innovator' },
-    avatar: { type: String },
-    innovationScore: { type: Number, default: 0, index: true },
+    role: { type: String, enum: ['admin', 'company', 'innovator'] satisfies UserRole[], required: true, default: 'innovator', index: true },
+    avatar: { type: String, default: '' },
+    innovationScore: { type: Number, default: 0 },
     isVerified: { type: Boolean, default: false },
     isActive: { type: Boolean, default: true },
     verificationToken: { type: String, select: false },
-    refreshTokens: { type: [String], default: [] }
+    verificationTokenExpires: { type: Date, select: false },
+    passwordResetToken: { type: String, select: false },
+    passwordResetExpires: { type: Date, select: false },
+    refreshTokens: { type: [String], default: [], select: false }
   },
   { timestamps: true }
 );
 
-userSchema.index({ role: 1 });
 userSchema.index({ innovationScore: -1 });
+userSchema.index({ passwordResetToken: 1 }, { sparse: true });
+userSchema.index({ verificationToken: 1 }, { sparse: true });
 
 userSchema.pre('save', async function hashPassword(next): Promise<void> {
   try {
@@ -83,8 +93,8 @@ userSchema.methods.fullProfile = function fullProfileMethod(): string {
   return `${this.name} (${this.role})`;
 };
 
-userSchema.static('findByEmail', async function findByEmail(email: string): Promise<HydratedDocument<IUser, IUserMethods> | null> {
-  return this.findOne({ email }).select('+passwordHash').exec();
+userSchema.static('findByEmail', async function findByEmail(email: string): Promise<HydratedDocument<IUserDocument, IUserMethods> | null> {
+  return this.findOne({ email: email.toLowerCase().trim() }).select('+passwordHash +refreshTokens').exec();
 });
 
-export const User = (mongoose.models.User || mongoose.model<IUser, IUserModel>('User', userSchema)) as unknown as IUserModel;
+export const User = (mongoose.models.User || mongoose.model<IUserDocument, IUserModel>('User', userSchema)) as unknown as IUserModel;

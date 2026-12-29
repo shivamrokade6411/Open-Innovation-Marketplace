@@ -7,9 +7,10 @@
     "dev": "tsx watch src/server.ts",
     "build": "tsc -p tsconfig.json",
     "start": "node dist/server.js",
-    "lint": "echo 'backend lint'",
-    "test": "echo 'backend test'",
+    "lint": "tsc -p tsconfig.json --noEmit",
+    "test": "tsx --test tests/*.test.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
+    "create-admin": "tsx src/scripts/createAdmin.ts",
     "seed": "tsx src/scripts/seed.ts",
     "seed:reset": "tsx src/scripts/seed.ts",
     "create-indexes": "tsx src/scripts/createIndexes.ts"

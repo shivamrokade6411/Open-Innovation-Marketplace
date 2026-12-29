@@ -1,8 +1,7 @@
 "use strict";
 /*
- * Purpose: Authentication controller for account lifecycle and token rotation.
- * Author: Copilot
- * Date: 2026-06-28
+ * Purpose: Authentication controller for account lifecycle, cookie-based JWT auth,
+ * token rotation, email verification, and password reset.
  */
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
@@ -14,11 +13,12 @@ exports.logout = logout;
 exports.refreshToken = refreshToken;
 exports.forgotPassword = forgotPassword;
 exports.resetPassword = resetPassword;
+exports.changePassword = changePassword;
 exports.verifyEmail = verifyEmail;
 exports.getMe = getMe;
 exports.getUserProfileById = getUserProfileById;
 exports.updateProfile = updateProfile;
-const crypto_1 = __importDefault(require("crypto"));
+exports.getSocketToken = getSocketToken;
 const bcryptjs_1 = __importDefault(require("bcryptjs"));
 const mongoose_1 = __importDefault(require("mongoose"));
 const User_model_1 = require("../models/User.model");
@@ -28,110 +28,136 @@ const InnovatorProfile_model_1 = require("../models/InnovatorProfile.model");
 const email_1 = require("../config/email");
 const errorHandler_middleware_1 = require("../middleware/errorHandler.middleware");
 const jwt_utils_1 = require("../utils/jwt.utils");
+const security_utils_1 = require("../utils/security.utils");
 const auth_validator_1 = require("../validators/auth.validator");
-function createAuthTokens(userId, role, email) {
-    const payload = { userId, role, email, type: 'access' };
+const MAX_ACTIVE_SESSIONS = 5;
+const VERIFICATION_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
+const RESET_TTL_MS = 60 * 60 * 1000; // 1 hour
+function slugify(input) {
+    return input
+        .toLowerCase()
+        .trim()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 60);
+}
+function getCookieBaseOptions() {
+    const isProduction = process.env.NODE_ENV === 'production';
+    const sameSite = process.env.COOKIE_SAME_SITE || (isProduction ? 'none' : 'lax');
     return {
-        accessToken: (0, jwt_utils_1.generateAccessToken)(payload),
+        httpOnly: true,
+        secure: isProduction || sameSite === 'none',
+        sameSite,
+        path: '/'
+    };
+}
+function createAuthTokens(userId, role, email) {
+    const payload = { userId, role, email };
+    return {
+        accessToken: (0, jwt_utils_1.generateAccessToken)({ ...payload, type: 'access' }),
         refreshToken: (0, jwt_utils_1.generateRefreshToken)({ ...payload, type: 'refresh' })
     };
 }
-function setAuthCookies(res, tokens, role) {
-    const isProduction = process.env.NODE_ENV === 'production';
+function setAuthCookies(res, tokens, role, rememberMe = false) {
+    const base = getCookieBaseOptions();
+    const refreshMaxAge = rememberMe ? 30 * 24 * 60 * 60 * 1000 : 7 * 24 * 60 * 60 * 1000;
     res.cookie('accessToken', tokens.accessToken, {
-        httpOnly: true,
-        secure: isProduction,
-        sameSite: 'lax',
-        maxAge: 15 * 60 * 1000 // 15 minutes
+        ...base,
+        maxAge: 15 * 60 * 1000
     });
     res.cookie('refreshToken', tokens.refreshToken, {
-        httpOnly: true,
-        secure: isProduction,
-        sameSite: 'lax',
-        maxAge: 7 * 24 * 60 * 60 * 1000 // 7 days
+        ...base,
+        maxAge: refreshMaxAge
     });
     res.cookie('userRole', role, {
-        httpOnly: true,
-        secure: isProduction,
-        sameSite: 'lax',
-        maxAge: 7 * 24 * 60 * 60 * 1000
+        ...base,
+        maxAge: refreshMaxAge
     });
 }
 function clearAuthCookies(res) {
-    const isProduction = process.env.NODE_ENV === 'production';
-    res.clearCookie('accessToken', { httpOnly: true, secure: isProduction, sameSite: 'lax' });
-    res.clearCookie('refreshToken', { httpOnly: true, secure: isProduction, sameSite: 'lax' });
-    res.clearCookie('userRole', { httpOnly: true, secure: isProduction, sameSite: 'lax' });
+    const base = getCookieBaseOptions();
+    res.clearCookie('accessToken', base);
+    res.clearCookie('refreshToken', base);
+    res.clearCookie('userRole', base);
 }
-function stripSensitiveUser(user, profile) {
-    return {
+function stripSensitiveUser(user, profile, options = { includeEmail: true }) {
+    const links = Array.isArray(profile?.portfolioLinks) ? profile.portfolioLinks : [];
+    const githubLink = links.find((l) => l.includes('github.com')) ?? '';
+    const linkedinLink = links.find((l) => l.includes('linkedin.com')) ?? '';
+    const portfolioLink = links.find((l) => !l.includes('github.com') && !l.includes('linkedin.com')) ?? links[0] ?? '';
+    const base = {
         id: String(user._id),
         name: user.name,
-        email: user.email,
         role: user.role,
-        avatar: user.avatar,
-        bio: profile?.bio || '',
+        avatar: user.avatar || '',
+        bio: user.role === 'company' ? (profile?.description || '') : (profile?.bio || ''),
         skills: profile?.skills || [],
-        github: profile?.portfolioLinks?.[0] || '',
-        linkedin: '',
-        portfolioUrl: profile?.portfolioLinks?.[0] || '',
-        innovationScore: user.innovationScore,
-        isVerified: user.isVerified,
-        isActive: user.isActive,
+        github: githubLink,
+        linkedin: linkedinLink,
+        portfolioUrl: user.role === 'company' ? (profile?.website || '') : portfolioLink,
+        location: profile?.location || '',
+        companyName: profile?.companyName || '',
+        companyId: user.role === 'company' && profile?._id ? String(profile._id) : undefined,
+        companySlug: profile?.slug || undefined,
+        industry: profile?.industry || '',
+        website: profile?.website || '',
+        companySize: profile?.size || undefined,
+        verificationStatus: profile?.verificationStatus || undefined,
+        innovationScore: user.innovationScore ?? 0,
+        totalWins: profile?.totalWins ?? 0,
+        isVerified: Boolean(user.isVerified),
+        isActive: Boolean(user.isActive),
         createdAt: user.createdAt,
         updatedAt: user.updatedAt
     };
+    if (options.includeEmail) {
+        base.email = user.email;
+    }
+    return base;
 }
-async function sendMail(to, subject, text) {
+async function sendAuthEmail(to, subject, text) {
     try {
-        await email_1.emailTransport.sendMail({
-            from: process.env.SMTP_USER ?? 'no-reply@openinnovationmarketplace.com',
-            to,
-            subject,
-            text
-        });
-        console.log(`[Email] Sent email to ${to} with subject "${subject}"`);
+        const result = await (0, email_1.sendTransactionalEmail)({ to, subject, text });
+        return result.sent;
     }
     catch (error) {
-        console.error(`[Email Error] Failed to send email to ${to} (Subject: "${subject}"):`, error);
-        if (process.env.NODE_ENV === 'production') {
-            throw error;
-        }
-        console.warn(`[Email Warning] Non-production environment: proceeding despite email failure. Email text:\n${text}`);
+        console.error(`[Email] Failed to send "${subject}":`, error instanceof Error ? error.message : String(error));
+        return false;
     }
 }
-/**
- * Register a new user and issue tokens.
- * @param req The incoming request.
- * @param res The outgoing response.
- * @returns Promise resolving to the JSON response.
- * @throws AppError for validation or duplicate account errors.
- */
 async function register(req, res) {
+    const payload = auth_validator_1.registerSchema.parse(req.body);
+    const duplicate = await User_model_1.User.findOne({ email: payload.email }).lean();
+    if (duplicate) {
+        throw new errorHandler_middleware_1.AppError('Email already in use', 409, 'EMAIL_EXISTS');
+    }
+    const verifyToken = (0, jwt_utils_1.generateOpaqueToken)(32);
+    const verificationTokenHash = (0, jwt_utils_1.hashToken)(verifyToken);
+    const isDev = process.env.NODE_ENV !== 'production';
+    const user = await User_model_1.User.create({
+        name: payload.name,
+        email: payload.email,
+        passwordHash: payload.password,
+        role: payload.role,
+        isVerified: isDev && !process.env.SMTP_HOST,
+        isActive: true,
+        verificationToken: verificationTokenHash,
+        verificationTokenExpires: new Date(Date.now() + VERIFICATION_TTL_MS),
+        refreshTokens: []
+    });
+    let profileObj = null;
     try {
-        const payload = auth_validator_1.registerSchema.parse(req.body);
-        const duplicate = await User_model_1.User.findByEmail(payload.email);
-        if (duplicate) {
-            throw new errorHandler_middleware_1.AppError('Email already in use', 409, 'EMAIL_EXISTS');
-        }
-        const verifyToken = crypto_1.default.randomBytes(32).toString('hex');
-        const verificationTokenHash = crypto_1.default.createHash('sha256').update(verifyToken).digest('hex');
-        const isDev = process.env.NODE_ENV !== 'production';
-        const user = await User_model_1.User.create({
-            name: payload.name,
-            email: payload.email,
-            passwordHash: payload.password,
-            role: payload.role,
-            isVerified: isDev,
-            isActive: true,
-            verificationToken: verificationTokenHash,
-            refreshTokens: []
-        });
-        let profileObj = null;
-        if (payload.role === 'company' && payload.companyName) {
+        if (payload.role === 'company') {
+            const companyName = payload.companyName?.trim() || `${payload.name}'s Organization`;
+            const baseSlug = slugify(companyName) || 'company';
+            const uniqueSlug = `${baseSlug}-${String(user._id).slice(-6)}`;
             profileObj = await Company_model_1.Company.create({
                 userId: user._id,
-                companyName: payload.companyName,
+                companyName,
+                slug: uniqueSlug,
+                industry: payload.industry || undefined,
+                description: payload.bio || '',
+                website: payload.portfolioUrl || undefined,
                 verificationStatus: 'pending',
                 totalChallenges: 0,
                 totalHires: 0,
@@ -139,368 +165,410 @@ async function register(req, res) {
                 socialLinks: {}
             });
         }
-        else if (payload.role === 'innovator') {
+        else {
+            const portfolioLinks = [payload.portfolioUrl, payload.github, payload.linkedin].filter(Boolean);
             profileObj = await InnovatorProfile_model_1.InnovatorProfile.create({
                 userId: user._id,
                 bio: payload.bio || '',
                 skills: payload.skills ?? [],
-                portfolioLinks: [payload.portfolioUrl].filter(Boolean),
+                portfolioLinks,
                 totalWins: 0
             });
         }
-        await sendMail(payload.email, 'Verify your email', `Use this verification token: ${verifyToken}`);
-        const tokens = createAuthTokens(String(user._id), user.role, user.email);
-        const refreshTokenHash = await bcryptjs_1.default.hash(tokens.refreshToken, 12);
-        user.refreshTokens.push(refreshTokenHash);
-        await user.save();
-        setAuthCookies(res, tokens, user.role);
-        res.status(201).json({
-            success: true,
-            message: 'Registration successful',
-            data: {
-                tokens,
-                user: stripSensitiveUser(user.toObject(), profileObj),
-                verifyToken: process.env.NODE_ENV !== 'production' ? verifyToken : undefined
-            }
-        });
     }
-    catch (error) {
-        if (error instanceof Error && error.name === 'ZodError') {
-            throw (0, errorHandler_middleware_1.validationError)(error.message);
+    catch (err) {
+        // Clean up orphaned user if profile creation fails
+        await User_model_1.User.findByIdAndDelete(user._id).catch(() => undefined);
+        throw err;
+    }
+    const frontendUrl = (process.env.FRONTEND_URL ?? 'http://localhost:3000').split(',')[0].trim().replace(/\/+$/, '');
+    const verifyLink = `${frontendUrl}/verify-email/${verifyToken}`;
+    const emailSent = await sendAuthEmail(payload.email, 'Verify your Open Innovation Marketplace email', `Welcome to Open Innovation Marketplace!\n\nVerify your email by visiting:\n${verifyLink}\n\nThis link expires in 24 hours.`);
+    const tokens = createAuthTokens(String(user._id), user.role, user.email);
+    const refreshTokenHash = await bcryptjs_1.default.hash(tokens.refreshToken, 10);
+    user.refreshTokens = [refreshTokenHash];
+    await user.save();
+    setAuthCookies(res, tokens, user.role);
+    res.status(201).json({
+        success: true,
+        message: emailSent
+            ? 'Registration successful. Please check your email to verify your account.'
+            : 'Registration successful.',
+        data: {
+            user: stripSensitiveUser(user.toObject(), profileObj?.toObject ? profileObj.toObject() : profileObj),
+            emailVerificationRequired: !user.isVerified
         }
-        throw error instanceof Error ? error : new errorHandler_middleware_1.AppError('Registration failed', 500, 'REGISTRATION_FAILED');
-    }
+    });
 }
-/**
- * Authenticate a user and issue a fresh token pair.
- * @param req The incoming request.
- * @param res The outgoing response.
- * @returns Promise resolving to the JSON response.
- * @throws AppError for invalid credentials or inactive accounts.
- */
 async function login(req, res) {
-    try {
-        const payload = auth_validator_1.loginSchema.parse(req.body);
-        const user = await User_model_1.User.findByEmail(payload.email);
-        if (!user) {
-            throw (0, errorHandler_middleware_1.unauthorized)('Invalid credentials');
-        }
-        if (!user.isVerified && process.env.NODE_ENV === 'production') {
-            throw new errorHandler_middleware_1.AppError('Email is not verified', 403, 'EMAIL_NOT_VERIFIED');
-        }
-        if (!user.isActive) {
-            throw new errorHandler_middleware_1.AppError('Account is inactive', 403, 'ACCOUNT_INACTIVE');
-        }
-        const isValid = await user.comparePassword(payload.password);
-        if (!isValid) {
-            throw (0, errorHandler_middleware_1.unauthorized)('Invalid credentials');
-        }
-        const tokens = createAuthTokens(String(user._id), user.role, user.email);
-        const refreshTokenHash = await bcryptjs_1.default.hash(tokens.refreshToken, 12);
-        user.refreshTokens.push(refreshTokenHash);
-        await user.save();
-        setAuthCookies(res, tokens, user.role);
-        res.status(200).json({ success: true, message: 'Login successful', data: { tokens, user: stripSensitiveUser(user.toObject()) } });
+    const payload = auth_validator_1.loginSchema.parse(req.body);
+    const user = await User_model_1.User.findByEmail(payload.email);
+    if (!user) {
+        throw (0, errorHandler_middleware_1.unauthorized)('Invalid email or password');
     }
-    catch (error) {
-        if (error instanceof Error && error.name === 'ZodError') {
-            throw (0, errorHandler_middleware_1.validationError)(error.message);
-        }
-        throw error instanceof Error ? error : new errorHandler_middleware_1.AppError('Login failed', 500, 'LOGIN_FAILED');
+    const isValid = await user.comparePassword(payload.password);
+    if (!isValid) {
+        throw (0, errorHandler_middleware_1.unauthorized)('Invalid email or password');
     }
+    if (!user.isActive) {
+        throw new errorHandler_middleware_1.AppError('Account is inactive. Please contact support.', 403, 'ACCOUNT_INACTIVE');
+    }
+    if (!user.isVerified && process.env.NODE_ENV === 'production') {
+        throw new errorHandler_middleware_1.AppError('Email is not verified. Please verify your email before logging in.', 403, 'EMAIL_NOT_VERIFIED');
+    }
+    const tokens = createAuthTokens(String(user._id), user.role, user.email);
+    const refreshTokenHash = await bcryptjs_1.default.hash(tokens.refreshToken, 10);
+    const existing = Array.isArray(user.refreshTokens) ? user.refreshTokens : [];
+    user.refreshTokens = [...existing.slice(-(MAX_ACTIVE_SESSIONS - 1)), refreshTokenHash];
+    await user.save();
+    let profile = null;
+    if (user.role === 'innovator') {
+        profile = await InnovatorProfile_model_1.InnovatorProfile.findOne({ userId: user._id }).lean();
+    }
+    else if (user.role === 'company') {
+        profile = await Company_model_1.Company.findOne({ userId: user._id }).lean();
+    }
+    setAuthCookies(res, tokens, user.role, payload.rememberMe);
+    res.status(200).json({
+        success: true,
+        message: 'Login successful',
+        data: {
+            user: stripSensitiveUser(user.toObject(), profile)
+        }
+    });
 }
-/**
- * Logout by removing the presented refresh token hash from the account.
- * @param req The incoming request.
- * @param res The outgoing response.
- * @returns Promise resolving to the JSON response.
- * @throws AppError when the token is invalid or the account cannot be found.
- */
 async function logout(req, res) {
-    try {
-        const payload = auth_validator_1.refreshTokenSchema.parse(req.body);
-        const decoded = (0, jwt_utils_1.verifyRefreshToken)(payload.refreshToken);
-        const user = await User_model_1.User.findById(decoded.userId).select('+refreshTokens');
-        if (!user) {
-            throw (0, errorHandler_middleware_1.unauthorized)('Invalid token');
+    const tokenFromCookie = req.cookies?.refreshToken;
+    const parsed = auth_validator_1.refreshTokenSchema.safeParse(req.body ?? {});
+    const presentedToken = tokenFromCookie || (parsed.success ? parsed.data.refreshToken : undefined);
+    if (presentedToken) {
+        try {
+            const decoded = (0, jwt_utils_1.verifyRefreshToken)(presentedToken);
+            const user = await User_model_1.User.findById(decoded.userId).select('+refreshTokens');
+            if (user && Array.isArray(user.refreshTokens)) {
+                const keep = [];
+                for (const storedHash of user.refreshTokens) {
+                    const matches = await bcryptjs_1.default.compare(presentedToken, storedHash);
+                    if (!matches) {
+                        keep.push(storedHash);
+                    }
+                }
+                user.refreshTokens = keep;
+                await user.save();
+            }
         }
+        catch {
+            // Clear cookies even if the refresh token is already expired or invalid
+        }
+    }
+    clearAuthCookies(res);
+    res.status(200).json({ success: true, message: 'Logged out successfully', data: null });
+}
+async function refreshToken(req, res) {
+    const tokenFromCookie = req.cookies?.refreshToken;
+    const parsed = auth_validator_1.refreshTokenSchema.safeParse(req.body ?? {});
+    const presentedToken = tokenFromCookie || (parsed.success ? parsed.data.refreshToken : undefined);
+    if (!presentedToken) {
+        clearAuthCookies(res);
+        throw (0, errorHandler_middleware_1.unauthorized)('Refresh token missing');
+    }
+    let decoded;
+    try {
+        decoded = (0, jwt_utils_1.verifyRefreshToken)(presentedToken);
+    }
+    catch {
+        clearAuthCookies(res);
+        throw (0, errorHandler_middleware_1.unauthorized)('Invalid or expired refresh token');
+    }
+    const user = await User_model_1.User.findById(decoded.userId).select('+refreshTokens');
+    if (!user || !user.isActive) {
+        clearAuthCookies(res);
+        throw (0, errorHandler_middleware_1.unauthorized)('Invalid refresh token');
+    }
+    const storedTokens = Array.isArray(user.refreshTokens) ? user.refreshTokens : [];
+    let matchedIndex = -1;
+    for (let i = 0; i < storedTokens.length; i += 1) {
+        if (await bcryptjs_1.default.compare(presentedToken, storedTokens[i])) {
+            matchedIndex = i;
+            break;
+        }
+    }
+    if (matchedIndex === -1) {
+        // Possible token reuse detected — revoke all sessions for safety
         user.refreshTokens = [];
         await user.save();
         clearAuthCookies(res);
-        res.status(200).json({ success: true, message: 'Logged out successfully', data: null });
+        throw (0, errorHandler_middleware_1.unauthorized)('Refresh token revoked');
     }
-    catch (error) {
-        if (error instanceof Error && error.name === 'ZodError') {
-            throw (0, errorHandler_middleware_1.validationError)(error.message);
-        }
-        throw error instanceof Error ? error : new errorHandler_middleware_1.AppError('Logout failed', 500, 'LOGOUT_FAILED');
-    }
+    const tokens = createAuthTokens(String(user._id), user.role, user.email);
+    const newHash = await bcryptjs_1.default.hash(tokens.refreshToken, 10);
+    const remaining = storedTokens.filter((_, idx) => idx !== matchedIndex);
+    user.refreshTokens = [...remaining.slice(-(MAX_ACTIVE_SESSIONS - 1)), newHash];
+    await user.save();
+    setAuthCookies(res, tokens, user.role);
+    res.status(200).json({
+        success: true,
+        message: 'Token refreshed',
+        data: { refreshed: true }
+    });
 }
-/**
- * Rotate refresh tokens and return a new pair.
- * @param req The incoming request.
- * @param res The outgoing response.
- * @returns Promise resolving to the JSON response.
- * @throws AppError when the refresh token is missing or invalid.
- */
-async function refreshToken(req, res) {
-    try {
-        const payload = auth_validator_1.refreshTokenSchema.parse(req.body);
-        const decoded = (0, jwt_utils_1.verifyRefreshToken)(payload.refreshToken);
-        const user = await User_model_1.User.findById(decoded.userId).select('+refreshTokens');
-        if (!user) {
-            throw (0, errorHandler_middleware_1.unauthorized)('Invalid refresh token');
-        }
-        const matchedIndex = await Promise.all(user.refreshTokens.map(async (storedToken) => bcryptjs_1.default.compare(payload.refreshToken, storedToken)));
-        const hasMatch = matchedIndex.some(Boolean);
-        if (!hasMatch) {
-            throw (0, errorHandler_middleware_1.unauthorized)('Refresh token revoked');
-        }
-        const tokens = createAuthTokens(String(user._id), user.role, user.email);
-        const newHash = await bcryptjs_1.default.hash(tokens.refreshToken, 12);
-        user.refreshTokens = [newHash];
-        await user.save();
-        setAuthCookies(res, tokens, user.role);
-        res.status(200).json({ success: true, message: 'Token rotated', data: { tokens } });
-    }
-    catch (error) {
-        if (error instanceof Error && error.name === 'ZodError') {
-            throw (0, errorHandler_middleware_1.validationError)(error.message);
-        }
-        throw error instanceof Error ? error : new errorHandler_middleware_1.AppError('Refresh token failed', 500, 'REFRESH_FAILED');
-    }
-}
-/**
- * Start the password reset flow.
- * @param req The incoming request.
- * @param res The outgoing response.
- * @returns Promise resolving to the JSON response.
- * @throws AppError if the account does not exist.
- */
 async function forgotPassword(req, res) {
-    try {
-        const payload = auth_validator_1.forgotPasswordSchema.parse(req.body);
-        const user = await User_model_1.User.findByEmail(payload.email);
-        if (!user) {
-            throw (0, errorHandler_middleware_1.unauthorized)('If the account exists, a reset email will be sent');
-        }
-        const token = crypto_1.default.randomBytes(32).toString('hex');
-        await sendMail(payload.email, 'Reset your password', `Reset token: ${token}`);
-        res.status(200).json({ success: true, message: 'Password reset email sent', data: { token } });
+    const payload = auth_validator_1.forgotPasswordSchema.parse(req.body);
+    const genericMessage = 'If an account with that email exists, a password reset link has been sent.';
+    const user = await User_model_1.User.findOne({ email: payload.email }).select('+passwordResetToken +passwordResetExpires');
+    if (!user || !user.isActive) {
+        res.status(200).json({ success: true, message: genericMessage, data: null });
+        return;
     }
-    catch (error) {
-        if (error instanceof Error && error.name === 'ZodError') {
-            throw (0, errorHandler_middleware_1.validationError)(error.message);
-        }
-        throw error instanceof Error ? error : new errorHandler_middleware_1.AppError('Forgot password failed', 500, 'FORGOT_PASSWORD_FAILED');
+    const rawResetToken = (0, jwt_utils_1.generateOpaqueToken)(32);
+    user.passwordResetToken = (0, jwt_utils_1.hashToken)(rawResetToken);
+    user.passwordResetExpires = new Date(Date.now() + RESET_TTL_MS);
+    await user.save();
+    const frontendUrl = (process.env.FRONTEND_URL ?? 'http://localhost:3000').split(',')[0].trim().replace(/\/+$/, '');
+    const resetLink = `${frontendUrl}/reset-password?token=${rawResetToken}`;
+    const emailSent = await sendAuthEmail(user.email, 'Reset your Open Innovation Marketplace password', `You requested a password reset.\n\nClick the link below to set a new password (expires in 1 hour):\n${resetLink}\n\nIf you did not request this, you can safely ignore this email.`);
+    if (!emailSent && process.env.NODE_ENV !== 'production') {
+        console.warn('[Auth] SMTP not configured; password reset email was not sent.');
     }
+    res.status(200).json({
+        success: true,
+        message: genericMessage,
+        data: emailSent ? null : { emailServiceConfigured: false }
+    });
 }
-/**
- * Reset the password and revoke all active refresh tokens.
- * @param req The incoming request.
- * @param res The outgoing response.
- * @returns Promise resolving to the JSON response.
- * @throws AppError when the token is invalid or the account is missing.
- */
 async function resetPassword(req, res) {
-    try {
-        const payload = auth_validator_1.resetPasswordSchema.parse(req.body);
-        const user = await User_model_1.User.findById((0, jwt_utils_1.verifyRefreshToken)(payload.token).userId).select('+refreshTokens');
-        if (!user) {
-            throw (0, errorHandler_middleware_1.unauthorized)('Invalid reset token');
-        }
-        user.passwordHash = payload.password;
-        user.refreshTokens = [];
-        await user.save();
-        res.status(200).json({ success: true, message: 'Password reset successful', data: null });
+    const payload = auth_validator_1.resetPasswordSchema.parse(req.body);
+    const tokenHash = (0, jwt_utils_1.hashToken)(payload.token);
+    const user = await User_model_1.User.findOne({
+        passwordResetToken: tokenHash,
+        passwordResetExpires: { $gt: new Date() }
+    }).select('+passwordResetToken +passwordResetExpires +refreshTokens');
+    if (!user) {
+        throw (0, errorHandler_middleware_1.validationError)('Invalid or expired password reset token');
     }
-    catch (error) {
-        if (error instanceof Error && error.name === 'ZodError') {
-            throw (0, errorHandler_middleware_1.validationError)(error.message);
-        }
-        throw error instanceof Error ? error : new errorHandler_middleware_1.AppError('Reset password failed', 500, 'RESET_PASSWORD_FAILED');
-    }
+    user.passwordHash = payload.password;
+    user.passwordResetToken = undefined;
+    user.passwordResetExpires = undefined;
+    user.refreshTokens = []; // Revoke all active sessions on password reset
+    await user.save();
+    clearAuthCookies(res);
+    res.status(200).json({ success: true, message: 'Password reset successful. Please sign in with your new password.', data: null });
 }
-/**
- * Verify an email address.
- * @param req The incoming request.
- * @param res The outgoing response.
- * @returns Promise resolving to the JSON response.
- * @throws AppError when the token is invalid or the account is missing.
- */
+async function changePassword(req, res) {
+    if (!req.user) {
+        throw (0, errorHandler_middleware_1.unauthorized)('Authentication required');
+    }
+    const payload = auth_validator_1.changePasswordSchema.parse(req.body);
+    const user = await User_model_1.User.findById(req.user.userId).select('+passwordHash +refreshTokens');
+    if (!user) {
+        throw (0, errorHandler_middleware_1.unauthorized)('User not found');
+    }
+    const isCurrentValid = await user.comparePassword(payload.currentPassword);
+    if (!isCurrentValid) {
+        throw (0, errorHandler_middleware_1.unauthorized)('Current password is incorrect');
+    }
+    user.passwordHash = payload.newPassword;
+    user.refreshTokens = [];
+    await user.save();
+    const tokens = createAuthTokens(String(user._id), user.role, user.email);
+    const refreshHash = await bcryptjs_1.default.hash(tokens.refreshToken, 10);
+    user.refreshTokens = [refreshHash];
+    await user.save();
+    setAuthCookies(res, tokens, user.role);
+    res.status(200).json({ success: true, message: 'Password updated successfully', data: null });
+}
 async function verifyEmail(req, res) {
-    try {
-        const params = auth_validator_1.verifyEmailSchema.parse({ token: req.params.token });
-        const decoded = crypto_1.default.createHash('sha256').update(params.token).digest('hex');
-        const user = await User_model_1.User.findOne({ verificationToken: decoded }).select('+refreshTokens');
-        if (!user) {
-            throw (0, errorHandler_middleware_1.unauthorized)('Invalid verification token');
-        }
-        user.isVerified = true;
-        await user.save();
-        res.status(200).json({ success: true, message: 'Email verified', data: null });
+    const params = auth_validator_1.verifyEmailSchema.parse({ token: req.params.token });
+    const tokenHash = (0, jwt_utils_1.hashToken)(params.token);
+    const user = await User_model_1.User.findOne({
+        verificationToken: tokenHash,
+        $or: [
+            { verificationTokenExpires: { $gt: new Date() } },
+            { verificationTokenExpires: { $exists: false } }
+        ]
+    }).select('+verificationToken +verificationTokenExpires');
+    if (!user) {
+        throw (0, errorHandler_middleware_1.validationError)('Invalid or expired verification token');
     }
-    catch (error) {
-        if (error instanceof Error && error.name === 'ZodError') {
-            throw (0, errorHandler_middleware_1.validationError)(error.message);
-        }
-        throw error instanceof Error ? error : new errorHandler_middleware_1.AppError('Email verification failed', 500, 'VERIFY_EMAIL_FAILED');
-    }
+    user.isVerified = true;
+    user.verificationToken = undefined;
+    user.verificationTokenExpires = undefined;
+    await user.save();
+    res.status(200).json({ success: true, message: 'Email verified successfully', data: null });
 }
-/**
- * Return the current authenticated user profile.
- * @param req The incoming request.
- * @param res The outgoing response.
- * @returns Promise resolving to the JSON response.
- * @throws AppError when authentication is missing.
- */
 async function getMe(req, res) {
-    try {
-        if (!req.user) {
-            throw (0, errorHandler_middleware_1.unauthorized)('Authentication required');
-        }
-        const user = await User_model_1.User.findById(req.user.userId).lean();
-        if (!user) {
-            throw (0, errorHandler_middleware_1.unauthorized)('User not found');
-        }
-        let profile = null;
-        if (user.role === 'innovator') {
-            profile = await InnovatorProfile_model_1.InnovatorProfile.findOne({ userId: user._id }).lean();
-        }
-        else if (user.role === 'company') {
-            profile = await Company_model_1.Company.findOne({ userId: user._id }).lean();
-        }
-        res.status(200).json({ success: true, message: 'Profile loaded', data: stripSensitiveUser(user, profile) });
+    if (!req.user) {
+        throw (0, errorHandler_middleware_1.unauthorized)('Authentication required');
     }
-    catch (error) {
-        throw error instanceof Error ? error : new errorHandler_middleware_1.AppError('Failed to load profile', 500, 'PROFILE_FAILED');
+    const user = await User_model_1.User.findById(req.user.userId).lean();
+    if (!user || !user.isActive) {
+        throw (0, errorHandler_middleware_1.unauthorized)('User not found');
     }
+    let profile = null;
+    if (user.role === 'innovator') {
+        profile = await InnovatorProfile_model_1.InnovatorProfile.findOne({ userId: user._id }).lean();
+    }
+    else if (user.role === 'company') {
+        profile = await Company_model_1.Company.findOne({ userId: user._id }).lean();
+    }
+    res.status(200).json({ success: true, message: 'Profile loaded', data: stripSensitiveUser(user, profile) });
 }
-/**
- * Return a public user profile by id along with their portfolios/wins.
- * @param req The incoming request.
- * @param res The outgoing response.
- * @returns Promise resolving to the JSON response.
- */
 async function getUserProfileById(req, res) {
-    try {
-        const idOrUsername = req.params.id;
-        let user = null;
-        if (mongoose_1.default.Types.ObjectId.isValid(idOrUsername)) {
-            user = await User_model_1.User.findById(idOrUsername).lean();
-        }
-        if (!user) {
-            const targetName = idOrUsername.replace(/-/g, ' ');
-            user = await User_model_1.User.findOne({ name: { $regex: '^' + targetName + '$', $options: 'i' } }).lean();
-        }
-        if (!user) {
-            user = await User_model_1.User.findOne({ email: { $regex: '^' + idOrUsername + '@', $options: 'i' } }).lean();
-        }
-        if (!user) {
-            const githubHandle = idOrUsername.replace(/^@/, '');
-            const innovatorProfile = await InnovatorProfile_model_1.InnovatorProfile.findOne({
-                portfolioLinks: { $elemMatch: { $regex: githubHandle, $options: 'i' } }
-            }).lean();
-            if (innovatorProfile) {
-                user = await User_model_1.User.findById(innovatorProfile.userId).lean();
-            }
-        }
-        if (!user) {
-            throw new errorHandler_middleware_1.AppError('User not found', 404, 'USER_NOT_FOUND');
-        }
-        let profile = null;
-        if (user.role === 'innovator') {
-            profile = await InnovatorProfile_model_1.InnovatorProfile.findOne({ userId: user._id }).lean();
-        }
-        else if (user.role === 'company') {
-            profile = await Company_model_1.Company.findOne({ userId: user._id }).lean();
-        }
-        const submissions = await Submission_model_1.Submission.find({ userId: user._id, status: 'winner' }).populate('challengeId').lean();
-        res.status(200).json({
-            success: true,
-            message: 'User profile loaded',
-            data: {
-                user: stripSensitiveUser(user, profile),
-                wins: submissions.map((s) => ({
-                    id: String(s._id),
-                    title: s.title,
-                    challenge: s.challengeId,
-                    score: s.score,
-                    createdAt: s.createdAt
-                }))
-            }
-        });
+    const idOrUsername = String(req.params.id ?? '').trim().slice(0, 100);
+    if (!idOrUsername) {
+        throw (0, errorHandler_middleware_1.validationError)('Invalid user identifier');
     }
-    catch (error) {
-        throw error instanceof Error ? error : new errorHandler_middleware_1.AppError('Failed to load user profile', 500, 'USER_PROFILE_FAILED');
+    let user = null;
+    if (mongoose_1.default.Types.ObjectId.isValid(idOrUsername)) {
+        user = await User_model_1.User.findById(idOrUsername).lean();
     }
+    if (!user) {
+        const targetName = idOrUsername.replace(/-/g, ' ');
+        user = await User_model_1.User.findOne({ name: new RegExp(`^${(0, security_utils_1.escapeRegex)(targetName)}$`, 'i') }).lean();
+    }
+    if (!user) {
+        const githubHandle = idOrUsername.replace(/^@/, '');
+        const innovatorProfile = await InnovatorProfile_model_1.InnovatorProfile.findOne({
+            portfolioLinks: { $elemMatch: { $regex: (0, security_utils_1.escapeRegex)(githubHandle), $options: 'i' } }
+        }).lean();
+        if (innovatorProfile) {
+            user = await User_model_1.User.findById(innovatorProfile.userId).lean();
+        }
+    }
+    if (!user) {
+        throw new errorHandler_middleware_1.AppError('User not found', 404, 'USER_NOT_FOUND');
+    }
+    let profile = null;
+    if (user.role === 'innovator') {
+        profile = await InnovatorProfile_model_1.InnovatorProfile.findOne({ userId: user._id }).lean();
+    }
+    else if (user.role === 'company') {
+        profile = await Company_model_1.Company.findOne({ userId: user._id }).lean();
+    }
+    const [wins, totalSubmissions] = await Promise.all([
+        Submission_model_1.Submission.find({ userId: user._id, status: 'winner' })
+            .populate('challengeId', 'title slug category difficulty prizes deadline status')
+            .sort({ createdAt: -1 })
+            .lean(),
+        Submission_model_1.Submission.countDocuments({ userId: user._id })
+    ]);
+    res.status(200).json({
+        success: true,
+        message: 'User profile loaded',
+        data: {
+            user: stripSensitiveUser(user, profile, { includeEmail: false }),
+            totalSubmissions,
+            wins: wins.map((s) => ({
+                id: String(s._id),
+                title: s.title,
+                challenge: s.challengeId,
+                score: s.score,
+                createdAt: s.createdAt
+            }))
+        }
+    });
 }
-/**
- * Update the authenticated user's profile.
- * @param req The incoming request.
- * @param res The outgoing response.
- * @returns Promise resolving to the JSON response.
- */
 async function updateProfile(req, res) {
-    try {
-        if (!req.user) {
-            throw (0, errorHandler_middleware_1.unauthorized)('Authentication required');
-        }
-        const { name, avatar, avatarUrl, bio, skills, portfolioUrl, location, githubUrl } = req.body;
-        const user = await User_model_1.User.findById(req.user.userId);
-        if (!user) {
-            throw (0, errorHandler_middleware_1.unauthorized)('User not found');
-        }
-        if (name && typeof name === 'string' && name.trim()) {
-            user.name = name.trim();
-        }
-        const finalAvatar = avatar !== undefined ? avatar : avatarUrl;
-        if (finalAvatar !== undefined) {
-            user.avatar = typeof finalAvatar === 'string' ? finalAvatar.trim() : finalAvatar;
-        }
-        await user.save();
-        let profileObj = null;
-        if (user.role === 'innovator') {
-            profileObj = await InnovatorProfile_model_1.InnovatorProfile.findOne({ userId: user._id });
-            if (!profileObj) {
-                profileObj = await InnovatorProfile_model_1.InnovatorProfile.create({
-                    userId: user._id,
-                    bio: bio || '',
-                    skills: skills || [],
-                    portfolioLinks: [portfolioUrl || githubUrl].filter(Boolean),
-                    totalWins: 0
-                });
-            }
-            else {
-                if (bio !== undefined)
-                    profileObj.bio = bio;
-                if (skills !== undefined)
-                    profileObj.skills = skills;
-                if (portfolioUrl !== undefined || githubUrl !== undefined) {
-                    profileObj.portfolioLinks = [portfolioUrl || githubUrl].filter(Boolean);
-                }
-                await profileObj.save();
-            }
-        }
-        else if (user.role === 'company') {
-            profileObj = await Company_model_1.Company.findOne({ userId: user._id });
-            if (profileObj) {
-                if (bio !== undefined)
-                    profileObj.description = bio;
-                if (location !== undefined)
-                    profileObj.location = location;
-                if (portfolioUrl !== undefined)
-                    profileObj.website = portfolioUrl;
-                await profileObj.save();
-            }
-        }
-        res.status(200).json({
-            success: true,
-            message: 'Profile updated successfully',
-            data: stripSensitiveUser(user.toObject(), profileObj?.toObject ? profileObj.toObject() : profileObj)
-        });
+    if (!req.user) {
+        throw (0, errorHandler_middleware_1.unauthorized)('Authentication required');
     }
-    catch (error) {
-        throw error instanceof Error ? error : new errorHandler_middleware_1.AppError('Failed to update profile', 500, 'UPDATE_PROFILE_FAILED');
+    const payload = auth_validator_1.updateProfileSchema.parse(req.body);
+    const user = await User_model_1.User.findById(req.user.userId);
+    if (!user) {
+        throw (0, errorHandler_middleware_1.unauthorized)('User not found');
     }
+    if (payload.name !== undefined) {
+        user.name = payload.name;
+    }
+    const finalAvatar = payload.avatar !== undefined ? payload.avatar : payload.avatarUrl;
+    if (finalAvatar !== undefined) {
+        user.avatar = finalAvatar;
+    }
+    await user.save();
+    let profileObj = null;
+    if (user.role === 'innovator') {
+        profileObj = await InnovatorProfile_model_1.InnovatorProfile.findOne({ userId: user._id });
+        const links = Array.isArray(profileObj?.portfolioLinks) ? [...profileObj.portfolioLinks] : [];
+        const replaceLink = (predicate, next) => {
+            if (next === undefined)
+                return;
+            const filtered = links.filter((l) => !predicate(l));
+            links.length = 0;
+            links.push(...filtered);
+            if (next)
+                links.push(next);
+        };
+        replaceLink((l) => !l.includes('github.com') && !l.includes('linkedin.com'), payload.portfolioUrl);
+        replaceLink((l) => l.includes('github.com'), payload.github ?? payload.githubUrl);
+        replaceLink((l) => l.includes('linkedin.com'), payload.linkedin);
+        if (!profileObj) {
+            profileObj = await InnovatorProfile_model_1.InnovatorProfile.create({
+                userId: user._id,
+                bio: payload.bio ?? '',
+                skills: payload.skills ?? [],
+                portfolioLinks: links,
+                totalWins: 0
+            });
+        }
+        else {
+            if (payload.bio !== undefined)
+                profileObj.bio = payload.bio;
+            if (payload.skills !== undefined)
+                profileObj.skills = payload.skills;
+            if (payload.portfolioUrl !== undefined ||
+                payload.github !== undefined ||
+                payload.githubUrl !== undefined ||
+                payload.linkedin !== undefined) {
+                profileObj.portfolioLinks = links;
+            }
+            await profileObj.save();
+        }
+    }
+    else if (user.role === 'company') {
+        profileObj = await Company_model_1.Company.findOne({ userId: user._id });
+        if (!profileObj) {
+            profileObj = await Company_model_1.Company.create({
+                userId: user._id,
+                companyName: payload.companyName ?? `${user.name}'s Organization`,
+                slug: `${slugify(payload.companyName ?? user.name)}-${String(user._id).slice(-6)}`,
+                verificationStatus: 'pending',
+                totalChallenges: 0,
+                totalHires: 0,
+                rating: 0,
+                socialLinks: {}
+            });
+        }
+        if (payload.companyName !== undefined)
+            profileObj.companyName = payload.companyName;
+        if (payload.bio !== undefined)
+            profileObj.description = payload.bio;
+        if (payload.location !== undefined)
+            profileObj.location = payload.location;
+        if (payload.industry !== undefined)
+            profileObj.industry = payload.industry;
+        if (payload.size !== undefined)
+            profileObj.size = payload.size;
+        if (payload.website !== undefined)
+            profileObj.website = payload.website;
+        else if (payload.portfolioUrl !== undefined)
+            profileObj.website = payload.portfolioUrl;
+        await profileObj.save();
+    }
+    res.status(200).json({
+        success: true,
+        message: 'Profile updated successfully',
+        data: stripSensitiveUser(user.toObject(), profileObj?.toObject ? profileObj.toObject() : profileObj)
+    });
+}
+async function getSocketToken(req, res) {
+    if (!req.user) {
+        throw (0, errorHandler_middleware_1.unauthorized)('Authentication required');
+    }
+    const token = (0, jwt_utils_1.generateAccessToken)({
+        userId: req.user.userId,
+        role: req.user.role,
+        email: req.user.email,
+        type: 'access'
+    });
+    res.status(200).json({ success: true, message: 'Socket token issued', data: { token } });
 }

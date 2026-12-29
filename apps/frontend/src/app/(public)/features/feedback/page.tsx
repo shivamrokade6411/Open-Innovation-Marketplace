@@ -459,7 +459,7 @@ export default function FeedbackFeaturePage() {
                       </p>
                     </div>
                   </div>
-                  <Link href="/auth/register">
+                  <Link href="/register">
                     <Button size="sm" className="bg-purple-600 hover:bg-purple-500 text-white text-xs whitespace-nowrap">
                       Sign Up
                     </Button>

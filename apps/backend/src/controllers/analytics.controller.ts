@@ -1,7 +1,5 @@
 /*
- * Purpose: Analytics aggregation controller.
- * Author: Copilot
- * Date: 2026-06-28
+ * Purpose: Analytics aggregation controller using real MongoDB aggregation queries.
  */
 
 import type { Request, Response } from 'express';
@@ -10,152 +8,203 @@ import { User } from '../models/User.model';
 import { Company } from '../models/Company.model';
 import { Challenge } from '../models/Challenge.model';
 import { Submission } from '../models/Submission.model';
-import { Payment } from '../models/Payment.model';
 import { InnovatorProfile } from '../models/InnovatorProfile.model';
 import { Certificate } from '../models/Certificate.model';
 import { AppError, unauthorized } from '../middleware/errorHandler.middleware';
+import { parsePagination } from '../utils/security.utils';
 
 /**
- * Get platform statistics for admins.
- * @param req The incoming request.
- * @param res The outgoing response.
- * @returns Promise resolving to the response.
- * @throws AppError when the query fails.
+ * Get public platform statistics (non-sensitive aggregate counts only — no revenue).
  */
-export async function getPlatformStats(req: Request, res: Response): Promise<void> {
-  const [users, companies, challenges, submissions, payments] = await Promise.all([
-    User.countDocuments(),
-    Company.countDocuments(),
-    Challenge.countDocuments(),
-    Submission.countDocuments(),
-    Payment.find().lean()
+export async function getPlatformStats(_req: Request, res: Response): Promise<void> {
+  const [users, companies, challenges, activeChallenges, submissions] = await Promise.all([
+    User.countDocuments({ isActive: true }),
+    Company.countDocuments({ verificationStatus: 'verified' }),
+    Challenge.countDocuments({ status: { $in: ['active', 'review', 'completed'] } }),
+    Challenge.countDocuments({ status: 'active' }),
+    Submission.countDocuments()
   ]);
-  const revenue = payments.reduce((sum, payment) => sum + Number(payment.amount ?? 0), 0);
-  res.status(200).json({ success: true, message: 'Platform stats loaded', data: { totalUsers: users, totalCompanies: companies, totalChallenges: challenges, totalSubmissions: submissions, revenue, growthRate: 0 } });
+
+  res.status(200).json({
+    success: true,
+    message: 'Platform stats loaded',
+    data: {
+      totalUsers: users,
+      totalCompanies: companies,
+      totalChallenges: challenges,
+      activeChallenges,
+      totalSubmissions: submissions
+    }
+  });
 }
 
 /**
- * Get company dashboard statistics.
- * @param req The incoming request.
- * @param res The outgoing response.
- * @returns Promise resolving to the response.
- * @throws AppError when authentication is missing.
+ * Get company dashboard statistics scoped strictly to the authenticated company.
  */
 export async function getCompanyDashboardStats(req: Request, res: Response): Promise<void> {
-  const company = await Company.findOne({ userId: req.user?.userId }).lean();
+  if (!req.user) throw unauthorized('Authentication required');
+  const company = await Company.findOne({ userId: req.user.userId }).lean();
   if (!company) {
-    throw new AppError('Company not found', 404, 'COMPANY_NOT_FOUND');
+    throw new AppError('Company profile not found', 404, 'COMPANY_NOT_FOUND');
   }
-  const challengeCount = await Challenge.countDocuments({ companyId: company._id });
-  const submissions = await Submission.countDocuments({});
-  res.status(200).json({ success: true, message: 'Company stats loaded', data: { activeChallenges: challengeCount, totalSubmissions: submissions, shortlisted: 0, hiresMade: company.totalHires } });
+
+  const challenges = await Challenge.find({ companyId: company._id }).select('_id status').lean();
+  const challengeIds = challenges.map((c) => c._id);
+
+  const [totalSubmissions, pendingReviews, shortlisted, winners] = await Promise.all([
+    Submission.countDocuments({ challengeId: { $in: challengeIds } }),
+    Submission.countDocuments({ challengeId: { $in: challengeIds }, status: { $in: ['submitted', 'underReview'] } }),
+    Submission.countDocuments({ challengeId: { $in: challengeIds }, status: 'shortlisted' }),
+    Submission.countDocuments({ challengeId: { $in: challengeIds }, status: 'winner' })
+  ]);
+
+  res.status(200).json({
+    success: true,
+    message: 'Company stats loaded',
+    data: {
+      totalChallenges: challenges.length,
+      activeChallenges: challenges.filter((c) => c.status === 'active').length,
+      totalSubmissions,
+      pendingReviews,
+      shortlisted,
+      winners,
+      hiresMade: company.totalHires ?? 0
+    }
+  });
 }
 
 /**
- * Get innovator stats.
- * @param req The incoming request.
- * @param res The outgoing response.
- * @returns Promise resolving to the response.
- * @throws AppError when authentication is missing.
+ * Get innovator stats calculated from real submissions and certificates.
  */
 export async function getInnovatorStats(req: Request, res: Response): Promise<void> {
-  if (!req.user) {
-    throw unauthorized('Authentication required');
-  }
-  const submissions = await Submission.find({ userId: req.user.userId }).lean();
-  const challengeIds = submissions.map((s) => s.challengeId);
-  
-  const [activeChallenges, certificatesCount] = await Promise.all([
-    Challenge.countDocuments({ _id: { $in: challengeIds }, status: 'active' }),
-    Certificate.countDocuments({ userId: req.user.userId, isRevoked: false })
+  if (!req.user) throw unauthorized('Authentication required');
+  const userId = new mongoose.Types.ObjectId(req.user.userId);
+
+  const [statusCounts, user, certificatesCount, activeChallenges] = await Promise.all([
+    Submission.aggregate([
+      { $match: { userId } },
+      { $group: { _id: '$status', count: { $sum: 1 } } }
+    ]),
+    User.findById(userId).select('innovationScore').lean(),
+    Certificate.countDocuments({ userId, isRevoked: false }),
+    Challenge.countDocuments({ status: 'active', deadline: { $gt: new Date() } })
   ]);
+
+  const counts: Record<string, number> = {};
+  let totalSubmissions = 0;
+  for (const row of statusCounts) {
+    counts[String(row._id)] = row.count;
+    totalSubmissions += row.count;
+  }
 
   res.status(200).json({
     success: true,
     message: 'Innovator stats loaded',
     data: {
-      totalSubmissions: submissions.length,
+      totalSubmissions,
+      pendingSubmissions: (counts.submitted ?? 0) + (counts.underReview ?? 0),
+      shortlistedSubmissions: counts.shortlisted ?? 0,
+      acceptedSubmissions: counts.winner ?? 0,
+      rejectedSubmissions: counts.rejected ?? 0,
+      availableChallenges: activeChallenges,
       activeChallenges,
-      innovationScore: submissions.reduce((sum, submission) => sum + Number(submission.score ?? 0), 0),
+      innovationScore: user?.innovationScore ?? 0,
       certificates: certificatesCount
     }
   });
 }
 
 /**
- * Get leaderboard entries.
- * @param req The incoming request.
- * @param res The outgoing response.
- * @returns Promise resolving to the response.
- * @throws AppError when query execution fails.
+ * Get leaderboard entries using real submission counts, wins, and innovation scores.
  */
 export async function getLeaderboard(req: Request, res: Response): Promise<void> {
-  const page = Number(req.query.page ?? 1);
-  const limit = Number(req.query.limit ?? 20);
+  const { page, limit, skip } = parsePagination(req.query.page, req.query.limit, 20, 100);
   const category = String(req.query.category ?? 'contributors');
 
   if (category === 'teams') {
     const Team = mongoose.model('Team');
-    const teams = await Team.find().skip((page - 1) * limit).limit(limit).lean();
+    const [teams, total] = await Promise.all([
+      Team.find({ status: { $ne: 'disbanded' } }).skip(skip).limit(limit).lean(),
+      Team.countDocuments({ status: { $ne: 'disbanded' } })
+    ]);
+    const teamChallengeCounts = await Submission.aggregate([
+      { $match: { challengeId: { $in: teams.map((t: any) => t.challengeId).filter(Boolean) } } },
+      { $group: { _id: '$challengeId', count: { $sum: 1 } } }
+    ]);
+    const challengeSubMap = new Map(teamChallengeCounts.map((r: any) => [String(r._id), r.count]));
     const data = teams.map((team: any, index: number) => ({
-      rank: (page - 1) * limit + index + 1,
+      rank: skip + index + 1,
       id: String(team._id),
       name: team.name,
       avatar: team.logo || '',
-      score: (team.members || []).length * 15,
+      memberCount: Array.isArray(team.members) ? team.members.length : 0,
+      score: challengeSubMap.get(String(team.challengeId)) ?? 0,
       wins: 0,
       skills: []
     }));
-    res.status(200).json({ success: true, message: 'Leaderboard loaded', data, meta: { page, limit, nextCursor: null } });
-    return;
-  }
-
-  let usersQuery = User.find({ role: 'innovator' });
-  let sortCriteria: any = { innovationScore: -1 };
-
-  if (category === 'wins') {
-    // Get profiles sorted by totalWins
-    const profiles = await InnovatorProfile.find().sort({ totalWins: -1 }).skip((page - 1) * limit).limit(limit).lean();
-    const userIds = profiles.map((p) => p.userId);
-    const users = await User.find({ _id: { $in: userIds } }).lean();
-    const userMap = new Map(users.map((u) => [String(u._id), u]));
-    const data = profiles.map((profile: any, index: number) => {
-      const user = userMap.get(String(profile.userId));
-      return {
-        rank: (page - 1) * limit + index + 1,
-        userId: String(profile.userId),
-        name: user?.name || 'Anonymous',
-        avatar: user?.avatar || '',
-        innovationScore: user?.innovationScore || 0,
-        wins: profile.totalWins || 0,
-        submissions: profile.totalWins * 2,
-        skills: profile.skills || []
-      };
+    res.status(200).json({
+      success: true,
+      message: 'Leaderboard loaded',
+      data,
+      meta: { page, limit, total, pages: Math.ceil(total / limit) }
     });
-    res.status(200).json({ success: true, message: 'Leaderboard loaded', data, meta: { page, limit, nextCursor: null } });
     return;
   }
 
-  // Fallback / default categories sorting by innovationScore
-  const users = await User.find({ role: 'innovator' }).sort(sortCriteria).skip((page - 1) * limit).limit(limit).lean();
-  const userIds = users.map((u) => u._id);
-  const profiles = await InnovatorProfile.find({ userId: { $in: userIds } }).lean();
-  const profileMap = new Map(profiles.map((p) => [String(p.userId), p]));
+  const users = await User.find({ role: 'innovator', isActive: true })
+    .select('name avatar innovationScore')
+    .sort({ innovationScore: -1, createdAt: 1 })
+    .skip(skip)
+    .limit(limit)
+    .lean();
 
-  const data = users.map((user, index) => {
+  const total = await User.countDocuments({ role: 'innovator', isActive: true });
+  const userIds = users.map((u) => u._id);
+
+  const [profiles, subCounts] = await Promise.all([
+    InnovatorProfile.find({ userId: { $in: userIds } }).lean(),
+    Submission.aggregate([
+      { $match: { userId: { $in: userIds } } },
+      {
+        $group: {
+          _id: '$userId',
+          submissions: { $sum: 1 },
+          wins: { $sum: { $cond: [{ $eq: ['$status', 'winner'] }, 1, 0] } }
+        }
+      }
+    ])
+  ]);
+
+  const profileMap = new Map(profiles.map((p) => [String(p.userId), p]));
+  const subMap = new Map(subCounts.map((s: any) => [String(s._id), s]));
+
+  let data = users.map((user, index) => {
     const profile = profileMap.get(String(user._id));
-    const wins = profile?.totalWins || 0;
+    const stats = subMap.get(String(user._id));
     return {
-      rank: (page - 1) * limit + index + 1,
+      rank: skip + index + 1,
       userId: String(user._id),
       name: user.name,
-      avatar: user.avatar,
-      innovationScore: user.innovationScore,
-      wins,
-      submissions: category === 'challenges' ? (user.innovationScore > 0 ? Math.ceil(user.innovationScore / 10) : 0) : wins * 2,
-      skills: profile?.skills || []
+      avatar: user.avatar || '',
+      bio: profile?.bio || '',
+      innovationScore: user.innovationScore ?? 0,
+      wins: stats?.wins ?? profile?.totalWins ?? 0,
+      submissions: stats?.submissions ?? 0,
+      skills: profile?.skills ?? []
     };
   });
 
-  res.status(200).json({ success: true, message: 'Leaderboard loaded', data, meta: { page, limit, nextCursor: null } });
+  if (category === 'wins') {
+    data = data.sort((a, b) => b.wins - a.wins || b.innovationScore - a.innovationScore).map((entry, idx) => ({
+      ...entry,
+      rank: skip + idx + 1
+    }));
+  }
+
+  res.status(200).json({
+    success: true,
+    message: 'Leaderboard loaded',
+    data,
+    meta: { page, limit, total, pages: Math.ceil(total / limit) }
+  });
 }

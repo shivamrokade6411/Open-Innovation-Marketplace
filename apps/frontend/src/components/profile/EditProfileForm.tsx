@@ -1,109 +1,92 @@
-/*
- * Purpose: Edit profile form component.
- * Author: GitHub Copilot
- * Date: 2026-08-17
- */
-
 'use client';
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { useForm, Controller } from 'react-hook-form';
+import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import toast from 'react-hot-toast';
 import { Loader2, Plus, X } from 'lucide-react';
+import { api } from '../../services/api';
+import { updateUser } from '../../store/authSlice';
+import { useAppDispatch } from '../../lib/useAppDispatch';
 import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
 
+const optionalUrl = z.string().trim().url('Please enter a valid URL').optional().or(z.literal(''));
+
 const editProfileSchema = z.object({
-  name: z.string().trim().min(1, 'Name is required').max(100),
-  username: z
-    .string()
-    .trim()
-    .min(3, 'Username must be at least 3 characters')
-    .max(30, 'Username must be at most 30 characters')
-    .regex(/^[a-zA-Z0-9_-]+$/, 'Username can only contain letters, numbers, hyphens, and underscores'),
-  bio: z.string().trim().max(280, 'Bio must be at most 280 characters').optional().default(''),
-  location: z.string().trim().max(100).optional().default(''),
-  avatar: z.string().url().optional().default(''),
-  skills: z.array(z.string().trim().min(1).max(40)).max(20),
-  githubUrl: z.string().url().optional().or(z.literal('')),
-  linkedinUrl: z.string().url().optional().or(z.literal('')),
-  twitterUrl: z.string().url().optional().or(z.literal('')),
-  portfolioUrl: z.string().url().optional().or(z.literal('')),
+  name: z.string().trim().min(2, 'Name must be at least 2 characters').max(120),
+  bio: z.string().trim().max(2000, 'Bio must be at most 2000 characters').optional().default(''),
+  location: z.string().trim().max(120).optional().default(''),
+  avatar: optionalUrl.default(''),
+  skills: z.array(z.string().trim().min(1).max(40)).max(30).default([]),
+  githubUrl: optionalUrl,
+  linkedinUrl: optionalUrl,
+  portfolioUrl: optionalUrl,
+  companyName: z.string().trim().max(160).optional(),
+  industry: z.string().trim().max(80).optional()
 });
 
-export type EditProfileFormData = {
-  name: string;
-  username: string;
-  bio?: string;
-  location?: string;
-  avatar?: string;
-  skills: string[];
-  githubUrl?: string;
-  linkedinUrl?: string;
-  twitterUrl?: string;
-  portfolioUrl?: string;
-};
+export type EditProfileFormData = z.infer<typeof editProfileSchema>;
 
 interface EditProfileFormProps {
   user: {
     id: string;
     name: string;
-    username: string | null;
     email: string;
-    avatar: string | null;
-    bio: string | null;
-    location: string | null;
-    skills: string[];
-    githubUrl: string | null;
-    linkedinUrl: string | null;
-    twitterUrl: string | null;
-    portfolioUrl: string | null;
+    role?: string;
+    avatar?: string | null;
+    bio?: string | null;
+    location?: string | null;
+    skills?: string[];
+    githubUrl?: string | null;
+    linkedinUrl?: string | null;
+    portfolioUrl?: string | null;
+    companyName?: string | null;
+    industry?: string | null;
   };
 }
 
 export function EditProfileForm({ user }: EditProfileFormProps) {
   const router = useRouter();
+  const dispatch = useAppDispatch();
   const [isLoading, setIsLoading] = useState(false);
   const [newSkill, setNewSkill] = useState('');
 
   const {
-    control,
     register,
     handleSubmit,
     watch,
     setValue,
-    formState: { errors },
+    formState: { errors }
   } = useForm<EditProfileFormData>({
     resolver: zodResolver(editProfileSchema) as any,
     defaultValues: {
-      name: user.name,
-      username: user.username || '',
-      bio: user.bio || '',
-      location: user.location || '',
-      avatar: user.avatar || '',
-      skills: user.skills || [],
-      githubUrl: user.githubUrl || '',
-      linkedinUrl: user.linkedinUrl || '',
-      twitterUrl: user.twitterUrl || '',
-      portfolioUrl: user.portfolioUrl || '',
-    },
+      name: user.name ?? '',
+      bio: user.bio ?? '',
+      location: user.location ?? '',
+      avatar: user.avatar ?? '',
+      skills: user.skills ?? [],
+      githubUrl: user.githubUrl ?? '',
+      linkedinUrl: user.linkedinUrl ?? '',
+      portfolioUrl: user.portfolioUrl ?? '',
+      companyName: user.companyName ?? '',
+      industry: user.industry ?? ''
+    }
   });
 
-  const skills = watch('skills');
+  const skills = watch('skills') ?? [];
 
   const handleAddSkill = () => {
-    if (newSkill.trim() && skills.length < 20) {
-      const trimmedSkill = newSkill.trim();
-      if (!skills.includes(trimmedSkill)) {
-        setValue('skills', [...skills, trimmedSkill]);
-        setNewSkill('');
-      } else {
-        toast.error('This skill is already added');
-      }
+    const trimmed = newSkill.trim();
+    if (!trimmed || skills.length >= 30) return;
+    if (skills.includes(trimmed)) {
+      toast.error('This skill is already added');
+      return;
     }
+    setValue('skills', [...skills, trimmed]);
+    setNewSkill('');
   };
 
   const handleRemoveSkill = (skillToRemove: string) => {
@@ -113,203 +96,143 @@ export function EditProfileForm({ user }: EditProfileFormProps) {
   const onSubmit = async (data: EditProfileFormData) => {
     setIsLoading(true);
     try {
-      const response = await fetch('/api/profile', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(data),
+      const res = await api.put('/api/auth/profile', {
+        name: data.name,
+        bio: data.bio,
+        location: data.location,
+        avatar: data.avatar,
+        skills: data.skills,
+        github: data.githubUrl,
+        linkedin: data.linkedinUrl,
+        portfolioUrl: data.portfolioUrl,
+        ...(user.role === 'company' ? { companyName: data.companyName, industry: data.industry } : {})
       });
-
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.message || 'Failed to update profile');
+      if (res.data?.data) {
+        dispatch(updateUser(res.data.data));
       }
-
-      const result = await response.json();
       toast.success('Profile updated successfully!');
-
-      // Redirect to public profile
-      router.push(`/profile/${result.data.username}`);
-    } catch (error) {
-      console.error('Profile update error:', error);
-      toast.error(error instanceof Error ? error.message : 'Failed to update profile');
+      router.push(`/profile/${user.id}`);
+    } catch (error: any) {
+      toast.error(error?.response?.data?.message || 'Failed to update profile');
     } finally {
       setIsLoading(false);
     }
   };
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-8">
-      {/* Basic Information Section */}
-      <div className="rounded-xl border border-white/10 bg-slate-900/50 p-8 space-y-6 backdrop-blur-sm">
-        <h2 className="text-lg font-semibold text-white">Basic Information</h2>
+    <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+      <div className="space-y-5 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900/60 p-6 backdrop-blur-sm">
+        <h2 className="text-lg font-semibold text-slate-900 dark:text-white">Basic Information</h2>
 
-        <div className="space-y-2">
-          <label className="block text-sm font-medium text-slate-300">Full Name</label>
-          <Input
-            {...register('name')}
-            placeholder="John Doe"
-            className="bg-slate-800/50 border-white/10 text-white placeholder:text-slate-500"
-          />
-          {errors.name && <p className="text-sm text-red-400">{errors.name.message}</p>}
+        <div className="space-y-1.5">
+          <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">Full Name</label>
+          <Input {...register('name')} placeholder="Your full name" />
+          {errors.name && <p className="text-xs text-red-500">{errors.name.message}</p>}
         </div>
 
-        <div className="space-y-2">
-          <label className="block text-sm font-medium text-slate-300">Username</label>
-          <Input
-            {...register('username')}
-            placeholder="john-doe"
-            className="bg-slate-800/50 border-white/10 text-white placeholder:text-slate-500"
-          />
-          {errors.username && <p className="text-sm text-red-400">{errors.username.message}</p>}
-        </div>
-
-        <div className="space-y-2">
-          <label className="block text-sm font-medium text-slate-300">Bio</label>
-          <textarea
-            {...register('bio')}
-            placeholder="Tell us about yourself..."
-            rows={3}
-            className="w-full px-4 py-2 rounded-lg bg-slate-800/50 border border-white/10 text-white placeholder:text-slate-500 focus:outline-none focus:border-purple-500/50 transition-colors"
-          />
-          {errors.bio && <p className="text-sm text-red-400">{errors.bio.message}</p>}
-        </div>
-
-        <div className="space-y-2">
-          <label className="block text-sm font-medium text-slate-300">Location</label>
-          <Input
-            {...register('location')}
-            placeholder="Kolhapur, India"
-            className="bg-slate-800/50 border-white/10 text-white placeholder:text-slate-500"
-          />
-        </div>
-
-        <div className="space-y-2">
-          <label className="block text-sm font-medium text-slate-300">Avatar URL</label>
-          <Input
-            {...register('avatar')}
-            placeholder="https://example.com/avatar.jpg"
-            className="bg-slate-800/50 border-white/10 text-white placeholder:text-slate-500"
-          />
-        </div>
-      </div>
-
-      {/* Skills Section */}
-      <div className="rounded-xl border border-white/10 bg-slate-900/50 p-8 space-y-4 backdrop-blur-sm">
-        <h2 className="text-lg font-semibold text-white">Skills</h2>
-
-        <div className="flex gap-2">
-          <Input
-            value={newSkill}
-            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setNewSkill(e.target.value)}
-            onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => {
-              if (e.key === 'Enter') {
-                e.preventDefault();
-                handleAddSkill();
-              }
-            }}
-            placeholder="Add a skill..."
-            className="bg-slate-800/50 border-white/10 text-white placeholder:text-slate-500 flex-1"
-          />
-          <Button
-            type="button"
-            onClick={handleAddSkill}
-            disabled={!newSkill.trim() || skills.length >= 20}
-            className="bg-purple-600 hover:bg-purple-700"
-          >
-            <Plus className="h-4 w-4" />
-          </Button>
-        </div>
-
-        {skills.length > 0 && (
-          <div className="flex flex-wrap gap-2">
-            {skills.map((skill) => (
-              <div
-                key={skill}
-                className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/30"
-              >
-                <span className="text-sm">{skill}</span>
-                <button
-                  type="button"
-                  onClick={() => handleRemoveSkill(skill)}
-                  className="hover:text-purple-200"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-            ))}
+        {user.role === 'company' && (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">Company Name</label>
+              <Input {...register('companyName')} placeholder="Organization name" />
+            </div>
+            <div className="space-y-1.5">
+              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">Industry</label>
+              <Input {...register('industry')} placeholder="FinTech, AI, CleanTech..." />
+            </div>
           </div>
         )}
 
-        {skills.length > 0 && (
-          <p className="text-xs text-slate-400">
-            {skills.length}/20 skills added
-          </p>
-        )}
-      </div>
-
-      {/* Social Links Section */}
-      <div className="rounded-xl border border-white/10 bg-slate-900/50 p-8 space-y-6 backdrop-blur-sm">
-        <h2 className="text-lg font-semibold text-white">Social Links</h2>
-
-        <div className="space-y-2">
-          <label className="block text-sm font-medium text-slate-300">GitHub URL</label>
-          <Input
-            {...register('githubUrl')}
-            placeholder="https://github.com/username"
-            type="url"
-            className="bg-slate-800/50 border-white/10 text-white placeholder:text-slate-500"
+        <div className="space-y-1.5">
+          <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">Bio / Description</label>
+          <textarea
+            {...register('bio')}
+            rows={4}
+            placeholder="Tell the community about your experience..."
+            className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800/60 px-4 py-2.5 text-sm text-slate-900 dark:text-white outline-none focus:border-indigo-500"
           />
+          {errors.bio && <p className="text-xs text-red-500">{errors.bio.message}</p>}
         </div>
 
-        <div className="space-y-2">
-          <label className="block text-sm font-medium text-slate-300">LinkedIn URL</label>
-          <Input
-            {...register('linkedinUrl')}
-            placeholder="https://linkedin.com/in/username"
-            type="url"
-            className="bg-slate-800/50 border-white/10 text-white placeholder:text-slate-500"
-          />
-        </div>
-
-        <div className="space-y-2">
-          <label className="block text-sm font-medium text-slate-300">Twitter/X URL</label>
-          <Input
-            {...register('twitterUrl')}
-            placeholder="https://x.com/username"
-            type="url"
-            className="bg-slate-800/50 border-white/10 text-white placeholder:text-slate-500"
-          />
-        </div>
-
-        <div className="space-y-2">
-          <label className="block text-sm font-medium text-slate-300">Portfolio URL</label>
-          <Input
-            {...register('portfolioUrl')}
-            placeholder="https://yourportfolio.com"
-            type="url"
-            className="bg-slate-800/50 border-white/10 text-white placeholder:text-slate-500"
-          />
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">Location</label>
+            <Input {...register('location')} placeholder="City, Country" />
+          </div>
+          <div className="space-y-1.5">
+            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">Avatar URL</label>
+            <Input {...register('avatar')} placeholder="https://example.com/avatar.png" />
+            {errors.avatar && <p className="text-xs text-red-500">{errors.avatar.message}</p>}
+          </div>
         </div>
       </div>
 
-      {/* Action Buttons */}
-      <div className="flex gap-4 justify-end">
-        <Button
-          type="button"
-          variant="ghost"
-          onClick={() => router.back()}
-          disabled={isLoading}
-        >
+      {user.role !== 'company' && (
+        <div className="space-y-4 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900/60 p-6 backdrop-blur-sm">
+          <h2 className="text-lg font-semibold text-slate-900 dark:text-white">Skills</h2>
+          <div className="flex gap-2">
+            <Input
+              value={newSkill}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) => setNewSkill(e.target.value)}
+              onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  handleAddSkill();
+                }
+              }}
+              placeholder="Add a skill (e.g. TypeScript, Next.js, Python)..."
+              className="flex-1"
+            />
+            <Button type="button" onClick={handleAddSkill} disabled={!newSkill.trim()}>
+              <Plus className="h-4 w-4" /> Add
+            </Button>
+          </div>
+          {skills.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              {skills.map((skill) => (
+                <span
+                  key={skill}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-indigo-500/30 bg-indigo-500/15 px-3 py-1 text-xs font-medium text-indigo-700 dark:text-indigo-300"
+                >
+                  {skill}
+                  <button type="button" onClick={() => handleRemoveSkill(skill)} className="hover:text-red-400">
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      <div className="space-y-4 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900/60 p-6 backdrop-blur-sm">
+        <h2 className="text-lg font-semibold text-slate-900 dark:text-white">Links</h2>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">GitHub URL</label>
+            <Input {...register('githubUrl')} placeholder="https://github.com/username" type="url" />
+            {errors.githubUrl && <p className="text-xs text-red-500">{errors.githubUrl.message}</p>}
+          </div>
+          <div className="space-y-1.5">
+            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">LinkedIn URL</label>
+            <Input {...register('linkedinUrl')} placeholder="https://linkedin.com/in/username" type="url" />
+            {errors.linkedinUrl && <p className="text-xs text-red-500">{errors.linkedinUrl.message}</p>}
+          </div>
+        </div>
+        <div className="space-y-1.5">
+          <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">
+            {user.role === 'company' ? 'Company Website' : 'Portfolio URL'}
+          </label>
+          <Input {...register('portfolioUrl')} placeholder="https://example.com" type="url" />
+          {errors.portfolioUrl && <p className="text-xs text-red-500">{errors.portfolioUrl.message}</p>}
+        </div>
+      </div>
+
+      <div className="flex justify-end gap-3">
+        <Button type="button" variant="secondary" onClick={() => router.back()} disabled={isLoading}>
           Cancel
         </Button>
-        <Button
-          type="submit"
-          disabled={isLoading}
-          className="bg-purple-600 hover:bg-purple-700 disabled:opacity-50"
-        >
-          {isLoading && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
+        <Button type="submit" disabled={isLoading} loading={isLoading}>
           {isLoading ? 'Saving...' : 'Save Changes'}
         </Button>
       </div>

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { io, type Socket } from 'socket.io-client';
+import { useSocket } from '../../hooks/useSocket';
 import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
 import { Badge } from '../ui/Badge';
@@ -13,7 +13,7 @@ export interface Submission {
   _id: string;
   title: string;
   status: 'submitted' | 'underReview' | 'shortlisted' | 'winner' | 'rejected';
-  userId: { name: string; email: string; avatar?: string };
+  userId: { name: string; avatar?: string };
   challengeId: string;
   updatedAt: string;
   score?: number;
@@ -42,56 +42,39 @@ export function SubmissionsTracker({ challengeId, autoRefresh = true }: TrackerP
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [page, setPage] = useState(1);
-  const [socket, setSocket] = useState<Socket | null>(null);
+  const socket = useSocket('/submissions', Boolean(challengeId));
   const [selectedSubmission, setSelectedSubmission] = useState<Submission | null>(null);
 
-  // Connect to Socket.io on mount
+  // Connect to authenticated /submissions Socket.io namespace
   useEffect(() => {
-    const newSocket = io(undefined, {
-      path: '/socket.io',
-      reconnection: true,
-      reconnectionDelay: 1000,
-      reconnectionAttempts: 5
-    });
+    if (!socket || !challengeId) return;
+    socket.emit('subscribe-challenge', challengeId);
 
-    newSocket.on('connect', () => {
-      newSocket.emit('join-challenge', challengeId);
-    });
-
-    newSocket.on('initial-count', (data) => {
-      setLiveCount(data.liveCount);
-    });
-
-    newSocket.on('live-count-updated', (data) => {
-      if (data.challengeId === challengeId) {
-        setLiveCount(data.liveCount);
+    const handleCount = (data: { challengeId?: string; counts?: Record<string, number> }) => {
+      if (data?.challengeId === challengeId && data.counts) {
+        setLiveCount((data.counts.draft ?? 0) + (data.counts.inReview ?? 0));
       }
-    });
-
-    newSocket.on('submission-updated', (data) => {
+    };
+    const handleUpdated = (data: { submissionId?: string; status?: Submission['status']; score?: number }) => {
+      if (!data?.submissionId) return;
       setSubmissions((prev) =>
-        prev.map((sub) => (sub._id === data.submission._id ? { ...sub, ...data.submission } : sub))
+        prev.map((sub) =>
+          sub._id === data.submissionId
+            ? { ...sub, ...(data.status ? { status: data.status } : {}), ...(data.score !== undefined ? { score: data.score } : {}) }
+            : sub
+        )
       );
-    });
+    };
 
-    newSocket.on('submissions-list', (data) => {
-      setSubmissions(data.submissions);
-      setTotalCount(data.total);
-      setLoading(false);
-    });
-
-    newSocket.on('error', (err) => {
-      setError(err.message);
-      setLoading(false);
-    });
-
-    setSocket(newSocket);
+    socket.on('live-count-update', handleCount);
+    socket.on('submission_updated', handleUpdated);
 
     return () => {
-      newSocket.emit('leave-challenge', challengeId);
-      newSocket.disconnect();
+      socket.emit('unsubscribe-challenge', challengeId);
+      socket.off('live-count-update', handleCount);
+      socket.off('submission_updated', handleUpdated);
     };
-  }, [challengeId]);
+  }, [socket, challengeId]);
 
   // Fetch submissions on page load
   useEffect(() => {
@@ -315,7 +298,7 @@ function SubmissionDetailModal({ submission, onClose }: SubmissionDetailModalPro
           <div>
             <h2 className="text-2xl font-bold">{submission.title}</h2>
             <p className="text-sm text-slate-400 mt-1">
-              by {submission.userId.name} ({submission.userId.email})
+              by {submission.userId.name}
             </p>
           </div>
           <button onClick={onClose} className="text-2xl text-slate-400 hover:text-white">

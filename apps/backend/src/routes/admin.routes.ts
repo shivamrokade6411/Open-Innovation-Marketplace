@@ -1,11 +1,10 @@
 /*
  * Purpose: Routing definitions for platform Admin actions.
- * Author: Antigravity Pair Programmer
- * Date: 2026-08-14
  */
 
 import { Router } from 'express';
 import { authenticateJWT } from '../middleware/auth.middleware';
+import { adminOnly } from '../middleware/role.middleware';
 import {
   getUsers,
   verifyCompany,
@@ -17,8 +16,7 @@ import {
 
 const router = Router();
 
-// Apply auth middleware to protect all admin endpoints
-router.use(authenticateJWT);
+router.use(authenticateJWT, adminOnly);
 
 router.get('/users', getUsers);
 router.post('/companies/:companyId/verify', verifyCompany);

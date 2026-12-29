@@ -42,9 +42,11 @@ exports.Challenge = void 0;
 const mongoose_1 = __importStar(require("mongoose"));
 const challengeSchema = new mongoose_1.Schema({
     companyId: { type: mongoose_1.Schema.Types.ObjectId, ref: 'Company', required: true, index: true },
+    slug: { type: String, unique: true, sparse: true, trim: true },
     title: { type: String, required: true, trim: true },
     description: { type: String, required: true },
     problemStatement: { type: String, required: true },
+    expectedSolution: { type: String, default: '' },
     techStack: { type: [String], default: [] },
     category: { type: String, required: true, index: true },
     difficulty: { type: String, enum: ['easy', 'medium', 'hard', 'expert'], required: true, index: true },

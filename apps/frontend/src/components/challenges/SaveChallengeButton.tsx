@@ -1,90 +1,95 @@
-/*
- * Purpose: Interactive bookmark toggle button for challenge cards.
- * Author: Antigravity Pair Programmer
- * Date: 2026-08-14
- */
-
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, type MouseEvent } from 'react';
 import { Bookmark, Loader2 } from 'lucide-react';
-import { api } from '../../services/api';
 import toast from 'react-hot-toast';
-import { useSession } from 'next-auth/react';
+import { useSelector } from 'react-redux';
+import { api } from '../../services/api';
+import { selectIsAuthenticated } from '../../store/authSlice';
 
 interface SaveChallengeButtonProps {
   slug: string;
+  challengeId?: string;
 }
 
-export function SaveChallengeButton({ slug }: SaveChallengeButtonProps): JSX.Element {
-  const { data: session } = useSession();
+export function SaveChallengeButton({ slug, challengeId }: SaveChallengeButtonProps): JSX.Element {
+  const isAuthenticated = useSelector(selectIsAuthenticated);
+  const targetId = challengeId ?? slug;
+  const isValidMongoId = /^[a-f\d]{24}$/i.test(targetId);
   const [isSaved, setIsSaved] = useState(false);
   const [loading, setLoading] = useState(false);
   const [checking, setChecking] = useState(true);
 
   useEffect(() => {
+    let active = true;
     async function checkStatus() {
-      if (!session) {
-        setChecking(false);
+      if (!isAuthenticated || !isValidMongoId) {
+        if (active) setChecking(false);
         return;
       }
       try {
-        const res = await api.get(`/api/challenges/${slug}/save`);
-        if (res.data.success) {
-          setIsSaved(res.data.saved);
+        const res = await api.get(`/api/dashboards/challenges/${targetId}/save`);
+        if (active && res.data?.data) {
+          setIsSaved(Boolean(res.data.data.saved));
         }
-      } catch (err) {
-        console.error('Failed to fetch challenge save status', err);
+      } catch {
+        // Ignore silent status check errors
       } finally {
-        setChecking(false);
+        if (active) setChecking(false);
       }
     }
-    checkStatus();
-  }, [slug, session]);
+    void checkStatus();
+    return () => {
+      active = false;
+    };
+  }, [targetId, isAuthenticated, isValidMongoId]);
 
-  const handleToggle = async (e: React.MouseEvent) => {
+  const handleToggle = async (e: MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
 
-    if (!session) {
-      toast.error('Authentication is required to save challenges.');
+    if (!isAuthenticated) {
+      toast.error('Please sign in to save challenges.');
+      return;
+    }
+    if (!isValidMongoId) {
+      toast.error('Unable to bookmark this challenge.');
       return;
     }
 
     setLoading(true);
     try {
-      const res = await api.post(`/api/challenges/${slug}/save`);
-      if (res.data.success) {
-        setIsSaved(res.data.saved);
-        if (res.data.saved) {
-          toast.success('Challenge bookmarked!');
-        } else {
-          toast.success('Challenge bookmark removed!');
-        }
-      }
-    } catch (err) {
+      const res = await api.post(`/api/dashboards/challenges/${targetId}/save`);
+      const nextSaved = Boolean(res.data?.saved ?? res.data?.data?.saved);
+      setIsSaved(nextSaved);
+      toast.success(nextSaved ? 'Challenge saved to your dashboard!' : 'Challenge removed from saved list.');
+    } catch {
       toast.error('Failed to update bookmark status.');
     } finally {
       setLoading(false);
     }
   };
 
-  if (checking) {
+  if (checking && isAuthenticated) {
     return (
-      <button disabled className="h-10 px-4 rounded-xl bg-white/5 border border-white/5 text-slate-400 flex items-center justify-center gap-1.5 text-xs font-semibold">
-        <Loader2 className="h-3.5 w-3.5 animate-spin" /> Check
+      <button
+        disabled
+        className="flex h-10 items-center justify-center gap-1.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-white/5 px-4 text-xs font-semibold text-slate-400"
+      >
+        <Loader2 className="h-3.5 w-3.5 animate-spin" /> Save
       </button>
     );
   }
 
   return (
     <button
-      onClick={handleToggle}
+      type="button"
+      onClick={(e) => void handleToggle(e)}
       disabled={loading}
-      className={`h-10 px-4 rounded-xl border flex items-center justify-center gap-1.5 text-xs font-semibold transition ${
+      className={`flex h-10 items-center justify-center gap-1.5 rounded-xl border px-4 text-xs font-semibold transition ${
         isSaved
-          ? 'bg-purple-600/20 border-purple-500/30 text-purple-400'
-          : 'bg-white/5 border-white/5 text-slate-300 hover:bg-white/10 hover:border-white/10'
+          ? 'border-indigo-500/40 bg-indigo-500/15 text-indigo-600 dark:text-indigo-300'
+          : 'border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-white/5 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/10'
       }`}
     >
       {loading ? (

@@ -1,111 +1,175 @@
 /*
- * Purpose: Chat socket namespace for real-time messaging.
- * Author: Copilot
- * Date: 2026-06-28
+ * Purpose: Authenticated real-time chat and workspace collaboration Socket.io namespace.
+ * Enforces conversation participant and workspace membership authorization on every event.
  */
 
-import type { Server, Socket } from 'socket.io';
-import { verifyAccessToken } from '../utils/jwt.utils';
-import { Message } from '../models/Message.model';
-import { redisClient } from '../config/redis';
+import mongoose from 'mongoose';
+import type { Server } from 'socket.io';
+import { Conversation, Message } from '../models/Message.model';
+import { Submission } from '../models/Submission.model';
+import { Challenge } from '../models/Challenge.model';
+import { Company } from '../models/Company.model';
+import { Team } from '../models/Team.model';
+import { isRedisAvailable, getRedisClient } from '../config/redis';
+import { authenticateSocket } from './socketAuth';
 
-/**
- * Register the chat namespace and event handlers.
- * @param io Socket.io server instance.
- * @returns The configured namespace.
- * @throws Error When namespace registration fails.
- */
-export function registerChatNamespace(io: Server): ReturnType<Server['of']> {
+async function canAccessConversation(conversationId: string, userId: string): Promise<boolean> {
+  if (!mongoose.isValidObjectId(conversationId)) return false;
+  const convo = await Conversation.findById(conversationId).select('participants').lean();
+  if (!convo) return false;
+  return (convo.participants ?? []).some((p: any) => String(p) === userId);
+}
+
+async function canAccessWorkspace(submissionId: string, userId: string, role: string): Promise<boolean> {
+  if (!mongoose.isValidObjectId(submissionId)) return false;
+  const submission = await Submission.findById(submissionId).select('userId challengeId').lean();
+  if (!submission) return false;
+  if (role === 'admin' || String(submission.userId) === userId) return true;
+
+  const team = await Team.findOne({ submissionId, 'members.userId': userId, status: { $ne: 'disbanded' } })
+    .select('_id')
+    .lean();
+  if (team) return true;
+
+  if (role === 'company') {
+    const challenge = await Challenge.findById(submission.challengeId).select('companyId').lean();
+    const company = await Company.findOne({ userId }).select('_id').lean();
+    return Boolean(challenge && company && String(challenge.companyId) === String(company._id));
+  }
+  return false;
+}
+
+export function registerChatNamespace(io: Server): void {
   const namespace = io.of('/chat');
+  namespace.use(authenticateSocket);
 
-  namespace.use((socket, next) => {
-    const token = String(socket.handshake.auth?.token ?? '');
-    if (!token) {
-      next(new Error('Authentication required'));
-      return;
+  namespace.on('connection', (socket) => {
+    const userId = String(socket.data.userId ?? '');
+    const userRole = String(socket.data.user?.role ?? '');
+
+    if (isRedisAvailable()) {
+      void getRedisClient().set(`presence:${userId}`, socket.id, { EX: 3600 }).catch(() => undefined);
     }
-    try {
-      socket.data.user = verifyAccessToken(token);
-      next();
-    } catch (error: unknown) {
-      next(error instanceof Error ? error : new Error('Invalid token'));
-    }
-  });
+    socket.broadcast.emit('user_online', { userId });
 
-  namespace.on('connection', (socket: Socket) => {
-    const user = socket.data.user as { userId: string };
-    const userKey = `online:${user.userId}`;
-    void redisClient.set(userKey, '1', { EX: 3600 }); // Mark as online
-
-    socket.on('join_conversation', (conversationId: string) => {
-      socket.join(conversationId);
+    socket.on('join_conversation', async (conversationId: string) => {
+      try {
+        if (await canAccessConversation(conversationId, userId)) {
+          await socket.join(conversationId);
+        } else {
+          socket.emit('error_event', { message: 'Forbidden: cannot join this conversation' });
+        }
+      } catch {
+        socket.emit('error_event', { message: 'Failed to join conversation' });
+      }
     });
 
-    socket.on('join_workspace', (submissionId: string) => {
-      socket.join(`workspace:${submissionId}`);
-      // Broadcast user online status to workspace room
-      namespace.to(`workspace:${submissionId}`).emit('user_online', { userId: user.userId });
-    });
-
-    socket.on('leave_workspace', (submissionId: string) => {
-      socket.leave(`workspace:${submissionId}`);
-      namespace.to(`workspace:${submissionId}`).emit('user_offline', { userId: user.userId });
-    });
-
-    socket.on('send_message', async (payload: { conversationId: string; receiverId: string; content: string; type?: 'text' | 'file' | 'image' | 'system'; fileUrl?: string; fileName?: string }) => {
-      const message = await Message.create({
-        conversationId: payload.conversationId,
-        senderId: user.userId,
-        receiverId: payload.receiverId,
-        content: payload.content,
-        type: payload.type ?? 'text',
-        fileUrl: payload.fileUrl,
-        fileName: payload.fileName,
-        isRead: false,
-        isDeleted: false
-      });
-      namespace.to(payload.conversationId).emit('new_message', message.toObject());
-    });
-
-    socket.on('send_workspace_comment', (payload: { submissionId: string; comment: any }) => {
-      namespace.to(`workspace:${payload.submissionId}`).emit('new_workspace_comment', payload.comment);
-    });
-
-    socket.on('send_workspace_activity', (payload: { submissionId: string; activity: any }) => {
-      namespace.to(`workspace:${payload.submissionId}`).emit('new_workspace_activity', payload.activity);
-    });
-
-    socket.on('typing_start', (conversationId: string) => {
-      socket.to(conversationId).emit('user_typing', { userId: user.userId });
-    });
-
-    socket.on('typing_stop', (conversationId: string) => {
-      socket.to(conversationId).emit('user_stopped_typing', { userId: user.userId });
-    });
-
-    socket.on('workspace_typing_start', (submissionId: string) => {
-      socket.to(`workspace:${submissionId}`).emit('user_typing', { userId: user.userId });
-    });
-
-    socket.on('workspace_typing_stop', (submissionId: string) => {
-      socket.to(`workspace:${submissionId}`).emit('user_stopped_typing', { userId: user.userId });
-    });
-
-    socket.on('mark_read', async (conversationId: string) => {
-      await Message.updateMany({ conversationId, receiverId: user.userId }, { isRead: true });
-      namespace.to(conversationId).emit('messages_read', { conversationId, userId: user.userId });
+    socket.on('join_workspace', async (submissionId: string) => {
+      try {
+        if (await canAccessWorkspace(submissionId, userId, userRole)) {
+          await socket.join(`workspace:${submissionId}`);
+        } else {
+          socket.emit('error_event', { message: 'Forbidden: cannot join this workspace' });
+        }
+      } catch {
+        socket.emit('error_event', { message: 'Failed to join workspace' });
+      }
     });
 
     socket.on('leave_conversation', (conversationId: string) => {
-      socket.leave(conversationId);
+      void socket.leave(conversationId);
     });
 
-    socket.on('disconnect', async () => {
-      await redisClient.del(userKey);
-      // Emit offline to all rooms
-      namespace.emit('user_offline', { userId: user.userId });
+    socket.on('leave_workspace', (submissionId: string) => {
+      void socket.leave(`workspace:${submissionId}`);
+    });
+
+    socket.on('send_message', async (payload: { conversationId: string; content: string; type?: string }) => {
+      try {
+        if (!payload?.conversationId || !payload?.content?.trim()) return;
+        if (!(await canAccessConversation(payload.conversationId, userId))) {
+          socket.emit('error_event', { message: 'Forbidden: cannot message in this conversation' });
+          return;
+        }
+        const convo = await Conversation.findById(payload.conversationId).select('participants').lean();
+        const receiverId =
+          (convo?.participants ?? []).map(String).find((id: string) => id !== userId) ?? userId;
+        const content = payload.content.trim().slice(0, 4000);
+
+        const message = await Message.create({
+          conversationId: payload.conversationId,
+          senderId: userId,
+          receiverId,
+          content,
+          type: 'text',
+          isRead: false,
+          isDeleted: false
+        });
+        await Conversation.findByIdAndUpdate(payload.conversationId, {
+          lastMessage: content.slice(0, 120),
+          lastActivity: new Date(),
+          $inc: { [`unreadCounts.${receiverId}`]: 1 }
+        });
+        const populated = await Message.findById(message._id).populate('senderId', 'name avatar role').lean();
+        namespace.to(payload.conversationId).emit('message_received', populated);
+      } catch {
+        socket.emit('error_event', { message: 'Failed to send message' });
+      }
+    });
+
+    socket.on('typing_start', (conversationId: string) => {
+      if (socket.rooms.has(conversationId)) {
+        socket.to(conversationId).emit('user_typing', { userId });
+      }
+    });
+
+    socket.on('typing_stop', (conversationId: string) => {
+      if (socket.rooms.has(conversationId)) {
+        socket.to(conversationId).emit('user_stopped_typing', { userId });
+      }
+    });
+
+    socket.on('workspace_typing', (payload: { submissionId: string; userName: string; isTyping: boolean }) => {
+      const room = `workspace:${payload?.submissionId}`;
+      if (socket.rooms.has(room)) {
+        socket.to(room).emit('workspace_user_typing', {
+          userId,
+          userName: payload.userName,
+          isTyping: Boolean(payload.isTyping)
+        });
+      }
+    });
+
+    socket.on('send_workspace_comment', (payload: { submissionId: string; comment: unknown }) => {
+      const room = `workspace:${payload?.submissionId}`;
+      if (socket.rooms.has(room)) {
+        namespace.to(room).emit('workspace_comment', payload.comment);
+      }
+    });
+
+    socket.on('send_workspace_activity', (payload: { submissionId: string; activity: unknown }) => {
+      const room = `workspace:${payload?.submissionId}`;
+      if (socket.rooms.has(room)) {
+        namespace.to(room).emit('workspace_activity', payload.activity);
+      }
+    });
+
+    socket.on('mark_read', async (conversationId: string) => {
+      try {
+        if (!(await canAccessConversation(conversationId, userId))) return;
+        await Message.updateMany({ conversationId, receiverId: userId, isRead: false }, { isRead: true });
+        await Conversation.findByIdAndUpdate(conversationId, { $set: { [`unreadCounts.${userId}`]: 0 } });
+        namespace.to(conversationId).emit('message_read', { conversationId, userId });
+      } catch {
+        // Ignore transient errors
+      }
+    });
+
+    socket.on('disconnect', () => {
+      if (isRedisAvailable()) {
+        void getRedisClient().del(`presence:${userId}`).catch(() => undefined);
+      }
+      socket.broadcast.emit('user_offline', { userId });
     });
   });
-
-  return namespace;
 }

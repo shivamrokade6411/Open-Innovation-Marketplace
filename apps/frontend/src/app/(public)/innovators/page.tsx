@@ -26,39 +26,31 @@ interface InnovatorEntry {
   linkedin?: string;
 }
 
-const FALLBACK_INNOVATORS: InnovatorEntry[] = [
-  { userId: '1', name: 'Alice Dev', bio: 'Full-stack software architect specializing in Next.js, real-time collab systems, and custom state management structures.', innovationScore: 980, wins: 4, submissions: 12, skills: ['React', 'TypeScript', 'Next.js', 'Node.js'] },
-  { userId: '2', name: 'Bob Smith', bio: 'AI researcher and data scientist focused on fine-tuning large language models and building automated grading pipelines.', innovationScore: 850, wins: 3, submissions: 9, skills: ['Python', 'TensorFlow', 'PyTorch', 'FastAPI'] },
-  { userId: '3', name: 'Charlie Kim', bio: 'Decentralized systems engineer building multi-signature escape protocols, Solidity smart contracts, and high-security architectures.', innovationScore: 790, wins: 2, submissions: 7, skills: ['Solidity', 'Go', 'Rust', 'Web3.js'] },
-  { userId: '4', name: 'David Lee', bio: 'Cross-platform mobile developer designing sleek apps, micro-animations, and offline synchronization structures.', innovationScore: 680, wins: 1, submissions: 6, skills: ['Flutter', 'Swift', 'Kotlin', 'Firebase'] },
-  { userId: '5', name: 'Emma Watson', bio: 'Creative UI/UX designer crafting high-end SaaS layouts, dark mode components, and interactive user flows.', innovationScore: 620, wins: 1, submissions: 5, skills: ['UI/UX', 'Figma', 'CSS', 'Tailwind'] },
-];
-
 export default function InnovatorsPage(): JSX.Element {
   const [search, setSearch] = useState('');
   const [selectedSkill, setSelectedSkill] = useState<string>('all');
 
   const { data: serverData, isLoading } = useQuery<InnovatorEntry[]>({
-    queryKey: ['leaderboard'], // Reuses leaderboard query cache
+    queryKey: ['leaderboard'],
     queryFn: async () => {
       const res = await fetch('/api/leaderboard');
-      if (!res.ok) throw new Error('Failed to fetch');
+      if (!res.ok) throw new Error('Failed to fetch innovators');
       const json = await res.json() as { success: boolean; data: any[] };
-      return json.data.map((item) => ({
+      return (json.data ?? []).map((item) => ({
         userId: item.userId,
         name: item.name,
         avatar: item.avatar,
-        bio: item.bio || (item.name === 'Alice Dev' ? 'Full-stack software architect.' : item.name === 'Bob Smith' ? 'AI researcher.' : 'Independent product engineer.'),
-        innovationScore: item.innovationScore,
-        wins: item.wins || Math.floor(item.innovationScore / 250),
-        submissions: item.submissions || Math.floor(item.innovationScore / 80) + 1,
-        skills: item.skills || (item.name === 'Alice Dev' ? ['React', 'TypeScript', 'Next.js'] : item.name === 'Bob Smith' ? ['Python', 'PyTorch'] : ['Next.js', 'Go'])
+        bio: item.bio || '',
+        innovationScore: item.innovationScore ?? 0,
+        wins: item.wins ?? 0,
+        submissions: item.submissions ?? 0,
+        skills: Array.isArray(item.skills) ? item.skills : []
       }));
     },
     retry: 1
   });
 
-  const innovators = serverData || FALLBACK_INNOVATORS;
+  const innovators = serverData ?? [];
 
   // Derive unique skills for filter list
   const allSkills = Array.from(

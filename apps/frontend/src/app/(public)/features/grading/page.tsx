@@ -285,16 +285,16 @@ export default function GradingFeaturePage(): JSX.Element {
     setSavingOverrideId(subId);
     try {
       const res = await api.post(`/api/grading/${subId}/override`, {
-        manualScore: Number(scoreVal)
+        score: Number(scoreVal)
       });
       if (res.data?.success) {
         toast.success('Submission score updated successfully!');
         fetchSubmissions();
       }
-    } catch (err) {
-      toast.error('Failed to override score.');
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || 'Failed to override score.');
     } finally {
-      setSavingOverrideId(subId);
+      setSavingOverrideId(null);
     }
   };
 
@@ -373,7 +373,7 @@ export default function GradingFeaturePage(): JSX.Element {
             <button
               onClick={() => {
                 if (!isOrganizer) {
-                  toast.error('Organizer view restricted. Login as contact@techcorp.com to unlock.');
+                  toast.error('Organizer view is restricted to company accounts and administrators.');
                   return;
                 }
                 setActiveTab('dashboard');

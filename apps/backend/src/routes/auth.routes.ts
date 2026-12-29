@@ -1,25 +1,46 @@
 /*
  * Purpose: Authentication route declarations.
- * Author: Copilot
- * Date: 2026-06-28
  */
 
 import { Router } from 'express';
 import { authenticateJWT } from '../middleware/auth.middleware';
-import { authRateLimiter } from '../middleware/rateLimiter.middleware';
-import { register, login, logout, refreshToken, forgotPassword, resetPassword, verifyEmail, getMe, getUserProfileById, updateProfile } from '../controllers/auth.controller';
+import { authRateLimiter, refreshRateLimiter } from '../middleware/rateLimiter.middleware';
+import { validateBody } from '../middleware/validate.middleware';
+import {
+  changePasswordSchema,
+  forgotPasswordSchema,
+  loginSchema,
+  registerSchema,
+  resetPasswordSchema,
+  updateProfileSchema
+} from '../validators/auth.validator';
+import {
+  changePassword,
+  forgotPassword,
+  getMe,
+  getSocketToken,
+  getUserProfileById,
+  login,
+  logout,
+  refreshToken,
+  register,
+  resetPassword,
+  updateProfile,
+  verifyEmail
+} from '../controllers/auth.controller';
 
 export const authRouter = Router();
 
-authRouter.post('/register', authRateLimiter, register);
-authRouter.post('/login', authRateLimiter, login);
-authRouter.post('/logout', authenticateJWT, logout);
-authRouter.post('/refresh-token', authRateLimiter, refreshToken);
-authRouter.post('/forgot-password', authRateLimiter, forgotPassword);
-authRouter.post('/reset-password', authRateLimiter, resetPassword);
-authRouter.get('/verify-email/:token', verifyEmail);
+authRouter.post('/register', authRateLimiter, validateBody(registerSchema), register);
+authRouter.post('/login', authRateLimiter, validateBody(loginSchema), login);
+authRouter.post('/logout', logout);
+authRouter.post('/refresh-token', refreshRateLimiter, refreshToken);
+authRouter.post('/forgot-password', authRateLimiter, validateBody(forgotPasswordSchema), forgotPassword);
+authRouter.post('/reset-password', authRateLimiter, validateBody(resetPasswordSchema), resetPassword);
+authRouter.post('/change-password', authenticateJWT, authRateLimiter, validateBody(changePasswordSchema), changePassword);
+authRouter.get('/verify-email/:token', authRateLimiter, verifyEmail);
 authRouter.get('/me', authenticateJWT, getMe);
-authRouter.put('/me', authenticateJWT, updateProfile);
-authRouter.put('/profile', authenticateJWT, updateProfile);
+authRouter.get('/socket-token', authenticateJWT, getSocketToken);
+authRouter.put('/me', authenticateJWT, validateBody(updateProfileSchema), updateProfile);
+authRouter.put('/profile', authenticateJWT, validateBody(updateProfileSchema), updateProfile);
 authRouter.get('/users/:id', getUserProfileById);
-

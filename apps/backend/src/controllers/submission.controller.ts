@@ -1,237 +1,383 @@
 /*
- * Purpose: Submission review and lifecycle controller.
- * Author: Copilot
- * Date: 2026-06-28
+ * Purpose: Submission lifecycle controller with strict ownership checks,
+ * safe file uploads, real winner stats updates, and real-time notifications.
  */
 
+import crypto from 'crypto';
+import path from 'path';
+import mongoose from 'mongoose';
 import type { Request, Response } from 'express';
 import { Submission } from '../models/Submission.model';
 import { Challenge } from '../models/Challenge.model';
 import { Company } from '../models/Company.model';
 import { User } from '../models/User.model';
+import { InnovatorProfile } from '../models/InnovatorProfile.model';
 import { uploadPDF, uploadVideo, uploadImage, uploadFile } from '../services/cloudinary.service';
 import { createNotification } from '../services/notification.service';
 import { aiProcessingQueue } from '../jobs/aiProcessingQueue';
-import { AppError, forbidden, validationError } from '../middleware/errorHandler.middleware';
-import { submissionSchema } from '../validators/submission.validator';
+import { AppError, forbidden, notFound, unauthorized, validationError } from '../middleware/errorHandler.middleware';
+import { submissionSchema, updateSubmissionSchema } from '../validators/submission.validator';
+import { parsePagination } from '../utils/security.utils';
 
-function toArray(value: unknown): Buffer[] {
-  if (Array.isArray(value)) {
-    return value.filter((entry): entry is Buffer => Buffer.isBuffer(entry));
-  }
-  return Buffer.isBuffer(value) ? [value] : [];
+function makeSafeUploadId(userId: string, originalName: string): string {
+  const base = path
+    .basename(originalName, path.extname(originalName))
+    .replace(/[^a-zA-Z0-9_-]/g, '')
+    .slice(0, 32) || 'file';
+  return `${userId}-${Date.now()}-${crypto.randomBytes(4).toString('hex')}-${base}`;
 }
 
-/**
- * Create a submission for a challenge.
- * @param req The incoming request.
- * @param res The outgoing response.
- * @returns Promise resolving to the response.
- * @throws AppError when validation or challenge checks fail.
- */
+async function assertCompanyOwnsSubmissionChallenge(submission: any, req: Request): Promise<void> {
+  if (!req.user) throw unauthorized('Authentication required');
+  if (req.user.role === 'admin') return;
+  if (req.user.role !== 'company') throw forbidden('Only challenge owners or admins can review submissions');
+
+  const challenge = await Challenge.findById(submission.challengeId).select('companyId').lean();
+  if (!challenge) throw notFound('Challenge not found');
+  const company = await Company.findOne({ userId: req.user.userId }).select('_id').lean();
+  if (!company || String(challenge.companyId) !== String(company._id)) {
+    throw forbidden('You can only manage submissions belonging to your own challenges');
+  }
+}
+
 export async function createSubmission(req: Request, res: Response): Promise<void> {
-  try {
-    if (!req.user || req.user.role !== 'innovator') {
-      throw forbidden('Only innovators can submit solutions');
-    }
-    const payload = submissionSchema.parse(req.body);
-    const challenge = await Challenge.findById(payload.challengeId).lean();
-    if (!challenge || challenge.status !== 'active') {
-      throw new AppError('Challenge is not active', 400, 'CHALLENGE_INACTIVE');
-    }
-    if (new Date(challenge.deadline).getTime() < Date.now()) {
-      throw new AppError('Challenge deadline has passed', 400, 'DEADLINE_PASSED');
-    }
-    const existing = await Submission.findOne({ challengeId: payload.challengeId, userId: req.user.userId }).lean();
-    if (existing) {
-      throw new AppError('Duplicate submission', 409, 'DUPLICATE_SUBMISSION');
-    }
-
-    const files = req.files;
-    let pdf: Express.Multer.File | undefined;
-    let video: Express.Multer.File | undefined;
-    let image: Express.Multer.File | undefined;
-    let code: Express.Multer.File | undefined;
-
-    if (files) {
-      if (Array.isArray(files)) {
-        pdf = files.find((file) => file.mimetype === 'application/pdf');
-        video = files.find((file) => file.mimetype.startsWith('video/'));
-        image = files.find((file) => file.mimetype.startsWith('image/'));
-        code = files.find((file) => file.originalname.endsWith('.zip'));
-      } else {
-        const filesMap = files as { [fieldname: string]: Express.Multer.File[] };
-        pdf = filesMap.pdf?.[0];
-        video = filesMap.video?.[0];
-        image = filesMap.image?.[0];
-        code = filesMap.code?.[0];
-      }
-    }
-
-    const pdfUrl = pdf ? await uploadPDF(pdf.buffer, pdf.originalname) : undefined;
-    const videoUrl = video ? await uploadVideo(video.buffer, video.originalname) : undefined;
-    const imageUrl = image ? await uploadImage(image.buffer, image.originalname) : undefined;
-    const codeUrl = code ? await uploadFile(code.buffer, { folder: 'open-innovation-marketplace/code', publicId: code.originalname, resourceType: 'raw' }) : undefined;
-
-    const submission = await Submission.create({
-      challengeId: payload.challengeId,
-      userId: req.user.userId,
-      title: payload.title,
-      description: payload.description,
-      solutionUrl: payload.solutionUrl || undefined,
-      githubUrl: payload.githubUrl || undefined,
-      videoUrl: (videoUrl ?? payload.videoUrl) || undefined,
-      pdfUrl: (pdfUrl ?? payload.pdfUrl) || undefined,
-      files: [pdfUrl, videoUrl, imageUrl, codeUrl?.secure_url].filter((entry): entry is string => Boolean(entry)),
-      techStack: payload.techStack,
-      status: 'submitted',
-      score: 0,
-      aiScore: 0,
-      aiFeedback: { summary: '', codeQuality: 0, innovation: 0, plagiarismScore: 0, strengths: [], weaknesses: [], suggestions: [] },
-      createdAt: new Date(),
-      updatedAt: new Date()
-    });
-
-    await aiProcessingQueue.add('analyze_submission', { submissionId: String(submission._id) });
-    await Challenge.findByIdAndUpdate(payload.challengeId, { $inc: { submissionsCount: 1 } });
-    await createNotification(String(challenge.companyId), 'submission', { title: 'New submission', body: `${payload.title} has been submitted.` });
-    res.status(201).json({ success: true, message: 'Submission created', data: submission.toObject() });
-  } catch (error: unknown) {
-    if (error instanceof Error && error.name === 'ZodError') {
-      throw validationError(error.message);
-    }
-    throw error instanceof Error ? error : new AppError('Failed to create submission', 500, 'CREATE_SUBMISSION_FAILED');
+  if (!req.user || req.user.role !== 'innovator') {
+    throw forbidden('Only innovators can submit solutions');
   }
+  const payload = submissionSchema.parse(req.body);
+  if (!mongoose.isValidObjectId(payload.challengeId)) {
+    throw validationError('Invalid challenge ID');
+  }
+
+  const challenge = await Challenge.findById(payload.challengeId).lean();
+  if (!challenge || challenge.status !== 'active') {
+    throw new AppError('Challenge is not accepting submissions', 400, 'CHALLENGE_INACTIVE');
+  }
+  if (new Date(challenge.deadline).getTime() < Date.now()) {
+    throw new AppError('Challenge deadline has passed', 400, 'DEADLINE_PASSED');
+  }
+  if (challenge.maxParticipants > 0 && (challenge.submissionsCount ?? 0) >= challenge.maxParticipants) {
+    throw new AppError('Challenge has reached maximum participants', 400, 'CHALLENGE_FULL');
+  }
+
+  const existing = await Submission.findOne({ challengeId: payload.challengeId, userId: req.user.userId }).lean();
+  if (existing) {
+    throw new AppError('You have already submitted a solution for this challenge', 409, 'DUPLICATE_SUBMISSION');
+  }
+
+  const files = req.files;
+  let pdf: Express.Multer.File | undefined;
+  let video: Express.Multer.File | undefined;
+  let image: Express.Multer.File | undefined;
+  let code: Express.Multer.File | undefined;
+
+  if (files && !Array.isArray(files)) {
+    const filesMap = files as { [fieldname: string]: Express.Multer.File[] };
+    pdf = filesMap.pdf?.[0];
+    video = filesMap.video?.[0];
+    image = filesMap.image?.[0];
+    code = filesMap.code?.[0];
+  } else if (Array.isArray(files)) {
+    pdf = files.find((f) => f.mimetype === 'application/pdf');
+    video = files.find((f) => f.mimetype.startsWith('video/'));
+    image = files.find((f) => f.mimetype.startsWith('image/'));
+    code = files.find((f) => f.originalname.toLowerCase().endsWith('.zip'));
+  }
+
+  const pdfUrl = pdf ? await uploadPDF(pdf.buffer, makeSafeUploadId(req.user.userId, pdf.originalname)) : undefined;
+  const videoUrl = video ? await uploadVideo(video.buffer, makeSafeUploadId(req.user.userId, video.originalname)) : undefined;
+  const imageUrl = image ? await uploadImage(image.buffer, makeSafeUploadId(req.user.userId, image.originalname)) : undefined;
+  const codeUrl = code
+    ? await uploadFile(code.buffer, {
+        folder: 'open-innovation-marketplace/code',
+        publicId: makeSafeUploadId(req.user.userId, code.originalname),
+        resourceType: 'raw'
+      })
+    : undefined;
+
+  const submission = await Submission.create({
+    challengeId: payload.challengeId,
+    userId: req.user.userId,
+    title: payload.title,
+    description: payload.description,
+    solutionUrl: payload.solutionUrl || undefined,
+    githubUrl: payload.githubUrl || undefined,
+    sandboxUrl: payload.sandboxUrl || undefined,
+    videoUrl: (videoUrl ?? payload.videoUrl) || undefined,
+    pdfUrl: (pdfUrl ?? payload.pdfUrl) || undefined,
+    files: [pdfUrl, videoUrl, imageUrl, codeUrl?.secure_url].filter((entry): entry is string => Boolean(entry)),
+    techStack: payload.techStack,
+    status: 'submitted',
+    score: 0,
+    aiScore: 0,
+    aiFeedback: {
+      summary: '',
+      problemUnderstanding: '',
+      technicalImplementation: '',
+      codeQuality: 0,
+      innovation: 0,
+      plagiarismScore: 0,
+      strengths: [],
+      weaknesses: [],
+      suggestions: [],
+      isAdvisory: true
+    }
+  });
+
+  await Challenge.findByIdAndUpdate(payload.challengeId, {
+    $inc: { submissionsCount: 1, currentParticipants: 1 }
+  });
+
+  // Notify the company OWNER's User._id (not Company._id)
+  const company = await Company.findById(challenge.companyId).select('userId').lean();
+  if (company?.userId) {
+    await createNotification(String(company.userId), 'submission', {
+      title: 'New submission received',
+      body: `"${payload.title}" was submitted to "${challenge.title}".`,
+      data: { submissionId: String(submission._id), challengeId: String(challenge._id) }
+    }).catch(() => undefined);
+  }
+
+  // Only queue AI job if OpenAI is actually configured
+  if (process.env.OPENAI_API_KEY?.trim()) {
+    await aiProcessingQueue.add('analyze_submission', { submissionId: String(submission._id) }).catch(() => undefined);
+  }
+
+  res.status(201).json({ success: true, message: 'Submission created successfully', data: submission.toObject() });
 }
 
-/**
- * Load a submission with role-based visibility.
- * @param req The incoming request.
- * @param res The outgoing response.
- * @returns Promise resolving to the response.
- * @throws AppError when access is denied.
- */
 export async function getSubmissionById(req: Request, res: Response): Promise<void> {
-  const submission = await Submission.findById(req.params.id).lean();
-  if (!submission) {
-    throw new AppError('Submission not found', 404, 'SUBMISSION_NOT_FOUND');
+  if (!req.user) throw unauthorized('Authentication required');
+  if (!mongoose.isValidObjectId(req.params.id)) throw validationError('Invalid submission ID');
+
+  const submission = await Submission.findById(req.params.id)
+    .populate('challengeId', 'title slug companyId deadline status category prizes')
+    .populate('userId', 'name avatar innovationScore')
+    .lean();
+
+  if (!submission) throw notFound('Submission not found');
+
+  const ownerId = (submission.userId as any)?._id ?? submission.userId;
+  const isOwner = String(ownerId) === req.user.userId;
+  const isAdmin = req.user.role === 'admin';
+  let isChallengeCompany = false;
+
+  if (!isOwner && !isAdmin && req.user.role === 'company') {
+    const company = await Company.findOne({ userId: req.user.userId }).select('_id').lean();
+    const challengeCompanyId = (submission.challengeId as any)?.companyId;
+    isChallengeCompany = Boolean(company && challengeCompanyId && String(challengeCompanyId) === String(company._id));
   }
-  if (!req.user) {
-    throw forbidden('Authentication required');
+
+  if (!isOwner && !isAdmin && !isChallengeCompany) {
+    throw forbidden('You do not have permission to view this submission');
   }
+
   res.status(200).json({ success: true, message: 'Submission loaded', data: submission });
 }
 
-/**
- * Update a submission before the deadline.
- * @param req The incoming request.
- * @param res The outgoing response.
- * @returns Promise resolving to the response.
- * @throws AppError when the challenge deadline has passed.
- */
 export async function updateSubmission(req: Request, res: Response): Promise<void> {
+  if (!req.user) throw unauthorized('Authentication required');
+  if (!mongoose.isValidObjectId(req.params.id)) throw validationError('Invalid submission ID');
+
   const submission = await Submission.findById(req.params.id);
-  if (!submission) {
-    throw new AppError('Submission not found', 404, 'SUBMISSION_NOT_FOUND');
+  if (!submission) throw notFound('Submission not found');
+
+  if (String(submission.userId) !== req.user.userId && req.user.role !== 'admin') {
+    throw forbidden('You can only edit your own submissions');
   }
+
+  if (submission.status === 'winner' || submission.status === 'rejected') {
+    throw new AppError('Evaluated submissions can no longer be edited', 400, 'SUBMISSION_LOCKED');
+  }
+
   const challenge = await Challenge.findById(submission.challengeId).lean();
   if (!challenge || new Date(challenge.deadline).getTime() < Date.now()) {
-    throw new AppError('Submission window closed', 400, 'SUBMISSION_CLOSED');
+    throw new AppError('Submission window has closed', 400, 'SUBMISSION_CLOSED');
   }
-  submission.set({ description: req.body.description ?? submission.description, title: req.body.title ?? submission.title });
+
+  const payload = updateSubmissionSchema.parse(req.body);
+  const updateFields: Record<string, unknown> = {};
+  if (payload.title !== undefined) updateFields.title = payload.title;
+  if (payload.description !== undefined) updateFields.description = payload.description;
+  if (payload.solutionUrl !== undefined) updateFields.solutionUrl = payload.solutionUrl;
+  if (payload.githubUrl !== undefined) updateFields.githubUrl = payload.githubUrl;
+  if (payload.videoUrl !== undefined) updateFields.videoUrl = payload.videoUrl;
+  if (payload.pdfUrl !== undefined) updateFields.pdfUrl = payload.pdfUrl;
+  if (payload.sandboxUrl !== undefined) updateFields.sandboxUrl = payload.sandboxUrl;
+  if (payload.techStack !== undefined) updateFields.techStack = payload.techStack;
+
+  // Handle newly uploaded files if present
+  const files = req.files;
+  if (files && !Array.isArray(files)) {
+    const filesMap = files as { [fieldname: string]: Express.Multer.File[] };
+    const newFileUrls: string[] = [...(submission.files ?? [])];
+    if (filesMap.pdf?.[0]) {
+      const url = await uploadPDF(filesMap.pdf[0].buffer, makeSafeUploadId(req.user.userId, filesMap.pdf[0].originalname));
+      updateFields.pdfUrl = url;
+      newFileUrls.push(url);
+    }
+    if (filesMap.video?.[0]) {
+      const url = await uploadVideo(filesMap.video[0].buffer, makeSafeUploadId(req.user.userId, filesMap.video[0].originalname));
+      updateFields.videoUrl = url;
+      newFileUrls.push(url);
+    }
+    if (filesMap.image?.[0]) {
+      const url = await uploadImage(filesMap.image[0].buffer, makeSafeUploadId(req.user.userId, filesMap.image[0].originalname));
+      newFileUrls.push(url);
+    }
+    if (filesMap.code?.[0]) {
+      const uploaded = await uploadFile(filesMap.code[0].buffer, {
+        folder: 'open-innovation-marketplace/code',
+        publicId: makeSafeUploadId(req.user.userId, filesMap.code[0].originalname),
+        resourceType: 'raw'
+      });
+      newFileUrls.push(uploaded.secure_url);
+    }
+    updateFields.files = newFileUrls;
+  }
+
+  submission.set(updateFields);
   await submission.save();
-  await aiProcessingQueue.add('analyze_submission', { submissionId: String(submission._id) });
+
   res.status(200).json({ success: true, message: 'Submission updated', data: submission.toObject() });
 }
 
-/**
- * Review a submission.
- * @param req The incoming request.
- * @param res The outgoing response.
- * @returns Promise resolving to the response.
- * @throws AppError when the reviewer is not allowed.
- */
 export async function reviewSubmission(req: Request, res: Response): Promise<void> {
-  const submission = await Submission.findByIdAndUpdate(req.params.id, { status: 'underReview', reviewNotes: String(req.body.reviewNotes ?? '') }, { new: true }).lean();
-  if (!submission) {
-    throw new AppError('Submission not found', 404, 'SUBMISSION_NOT_FOUND');
+  if (!mongoose.isValidObjectId(req.params.id)) throw validationError('Invalid submission ID');
+  const submission = await Submission.findById(req.params.id);
+  if (!submission) throw notFound('Submission not found');
+  await assertCompanyOwnsSubmissionChallenge(submission, req);
+
+  const reviewNotes = typeof req.body?.reviewNotes === 'string' ? req.body.reviewNotes.trim().slice(0, 5000) : '';
+  const score = req.body?.score !== undefined ? Number(req.body.score) : undefined;
+  if (score !== undefined && (!Number.isFinite(score) || score < 0 || score > 100)) {
+    throw validationError('Score must be a number between 0 and 100');
   }
-  await createNotification(String(submission.userId), 'submission', { title: 'Submission review started', body: 'Your submission is under review.' });
-  res.status(200).json({ success: true, message: 'Submission reviewed', data: submission });
+
+  submission.status = 'underReview';
+  submission.reviewNotes = reviewNotes;
+  if (score !== undefined) submission.score = score;
+  await submission.save();
+
+  await createNotification(String(submission.userId), 'submission', {
+    title: 'Submission under review',
+    body: `Your submission "${submission.title}" is being reviewed.`
+  }).catch(() => undefined);
+
+  const io = req.app.get('io');
+  io?.of('/submissions').to(`challenge:${submission.challengeId}`).emit('submission_updated', {
+    submissionId: String(submission._id),
+    status: submission.status,
+    score: submission.score
+  });
+
+  res.status(200).json({ success: true, message: 'Submission marked under review', data: submission.toObject() });
 }
 
-/**
- * Shortlist a submission.
- * @param req The incoming request.
- * @param res The outgoing response.
- * @returns Promise resolving to the response.
- * @throws AppError when the submission is missing.
- */
 export async function shortlistSubmission(req: Request, res: Response): Promise<void> {
-  const submission = await Submission.findByIdAndUpdate(req.params.id, { status: 'shortlisted' }, { new: true }).lean();
-  if (!submission) {
-    throw new AppError('Submission not found', 404, 'SUBMISSION_NOT_FOUND');
+  if (!mongoose.isValidObjectId(req.params.id)) throw validationError('Invalid submission ID');
+  const submission = await Submission.findById(req.params.id);
+  if (!submission) throw notFound('Submission not found');
+  await assertCompanyOwnsSubmissionChallenge(submission, req);
+
+  submission.status = 'shortlisted';
+  if (typeof req.body?.reviewNotes === 'string') {
+    submission.reviewNotes = req.body.reviewNotes.trim().slice(0, 5000);
   }
-  await createNotification(String(submission.userId), 'submission', { title: 'Shortlisted', body: 'Your submission has been shortlisted.' });
-  res.status(200).json({ success: true, message: 'Submission shortlisted', data: submission });
+  await submission.save();
+
+  await createNotification(String(submission.userId), 'submission', {
+    title: 'Submission shortlisted!',
+    body: `Congratulations! Your submission "${submission.title}" has been shortlisted.`
+  }).catch(() => undefined);
+
+  const io = req.app.get('io');
+  io?.of('/submissions').to(`challenge:${submission.challengeId}`).emit('submission_updated', {
+    submissionId: String(submission._id),
+    status: submission.status
+  });
+
+  res.status(200).json({ success: true, message: 'Submission shortlisted', data: submission.toObject() });
 }
 
-/**
- * Select a winner.
- * @param req The incoming request.
- * @param res The outgoing response.
- * @returns Promise resolving to the response.
- * @throws AppError when the submission is missing.
- */
 export async function selectWinner(req: Request, res: Response): Promise<void> {
-  const submission = await Submission.findByIdAndUpdate(req.params.id, { status: 'winner' }, { new: true }).lean();
-  if (!submission) {
-    throw new AppError('Submission not found', 404, 'SUBMISSION_NOT_FOUND');
+  if (!mongoose.isValidObjectId(req.params.id)) throw validationError('Invalid submission ID');
+  const submission = await Submission.findById(req.params.id);
+  if (!submission) throw notFound('Submission not found');
+  await assertCompanyOwnsSubmissionChallenge(submission, req);
+
+  const wasAlreadyWinner = submission.status === 'winner';
+  submission.status = 'winner';
+  submission.rank = 1;
+  if (typeof req.body?.reviewNotes === 'string') {
+    submission.reviewNotes = req.body.reviewNotes.trim().slice(0, 5000);
   }
-  await createNotification(String(submission.userId), 'achievement', { title: 'Winner selected', body: 'Congratulations, you won the challenge.' });
-  res.status(200).json({ success: true, message: 'Winner selected', data: submission });
+  await submission.save();
+
+  if (!wasAlreadyWinner) {
+    await Promise.all([
+      InnovatorProfile.findOneAndUpdate({ userId: submission.userId }, { $inc: { totalWins: 1 } }, { upsert: true }),
+      User.findByIdAndUpdate(submission.userId, { $inc: { innovationScore: 100 } })
+    ]);
+  }
+
+  await createNotification(String(submission.userId), 'achievement', {
+    title: 'Winner selected!',
+    body: `Congratulations! Your submission "${submission.title}" won the challenge.`
+  }).catch(() => undefined);
+
+  const io = req.app.get('io');
+  io?.of('/submissions').to(`challenge:${submission.challengeId}`).emit('submission_updated', {
+    submissionId: String(submission._id),
+    status: submission.status
+  });
+
+  res.status(200).json({ success: true, message: 'Winner selected', data: submission.toObject() });
 }
 
-/**
- * List my submissions.
- * @param req The incoming request.
- * @param res The outgoing response.
- * @returns Promise resolving to the response.
- * @throws AppError when authentication is missing.
- */
 export async function getMySubmissions(req: Request, res: Response): Promise<void> {
-  if (!req.user) {
-    throw forbidden('Authentication required');
-  }
-  const submissions = await Submission.find({ userId: req.user.userId }).lean();
-  res.status(200).json({ success: true, message: 'Submissions loaded', data: submissions });
+  if (!req.user) throw unauthorized('Authentication required');
+  const { page, limit, skip } = parsePagination(req.query.page, req.query.limit, 20, 100);
+  const [total, submissions] = await Promise.all([
+    Submission.countDocuments({ userId: req.user.userId }),
+    Submission.find({ userId: req.user.userId })
+      .populate('challengeId', 'title slug category difficulty deadline status prizes companyId')
+      .sort({ updatedAt: -1 })
+      .skip(skip)
+      .limit(limit)
+      .lean()
+  ]);
+
+  res.status(200).json({
+    success: true,
+    message: 'Submissions loaded',
+    data: submissions,
+    meta: { page, limit, total, pages: Math.ceil(total / limit) }
+  });
 }
 
-/**
- * Get submissions for a challenge (paginated, for tracker).
- * @param req The incoming request with challengeId, page, limit, and optional status filter.
- * @param res The outgoing response.
- * @returns Promise resolving to paginated submissions.
- */
 export async function getSubmissionsByChallenge(req: Request, res: Response): Promise<void> {
-  const challengeId = req.params.challengeId as string;
-  const page = Math.max(1, Number(req.query.page ?? 1));
-  const limit = Math.min(50, Math.max(1, Number(req.query.limit ?? 10)));
-  const status = (req.query.status as string | undefined)?.split(',').filter(Boolean);
+  const challengeId = String(req.params.challengeId ?? '');
+  if (!mongoose.isValidObjectId(challengeId)) throw validationError('Invalid challenge ID');
 
-  const query: any = { challengeId };
-  if (status && status.length > 0) {
-    query.status = { $in: status };
-  }
+  const { page, limit, skip } = parsePagination(req.query.page, req.query.limit, 10, 50);
+  const allowedStatuses = new Set(['submitted', 'underReview', 'shortlisted', 'winner', 'rejected']);
+  const statusList = String(req.query.status ?? '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter((s) => allowedStatuses.has(s));
 
-  const skip = (page - 1) * limit;
+  const query: Record<string, unknown> = { challengeId };
+  if (statusList.length > 0) query.status = { $in: statusList };
+
   const [submissions, total] = await Promise.all([
     Submission.find(query)
-      .select('_id title status userId challengeId updatedAt score aiScore sandboxUrl githubUrl')
+      .select('_id title status userId challengeId updatedAt score aiScore githubUrl solutionUrl')
       .skip(skip)
       .limit(limit)
       .sort({ updatedAt: -1 })
-      .populate('userId', 'name email avatar'),
+      .populate('userId', 'name avatar')
+      .lean(),
     Submission.countDocuments(query)
   ]);
 
@@ -240,40 +386,25 @@ export async function getSubmissionsByChallenge(req: Request, res: Response): Pr
     message: 'Submissions loaded',
     data: {
       submissions,
-      pagination: {
-        page,
-        limit,
-        total,
-        pages: Math.ceil(total / limit)
-      }
+      pagination: { page, limit, total, pages: Math.ceil(total / limit) }
     }
   });
 }
 
-/**
- * Get live submission statistics for a challenge (for dashboard badges).
- * @param req The incoming request with challengeId.
- * @param res The outgoing response.
- * @returns Promise resolving to count breakdown by status.
- */
 export async function getLiveSubmissionStats(req: Request, res: Response): Promise<void> {
-  const challengeId = req.params.challengeId as string;
+  const challengeId = String(req.params.challengeId ?? '');
+  if (!mongoose.isValidObjectId(challengeId)) throw validationError('Invalid challenge ID');
 
-  const [
-    totalSubmissions,
-    draftCount,
-    reviewCount,
-    prototypeCount,
-    acceptedCount,
-    rejectedCount
-  ] = await Promise.all([
-    Submission.countDocuments({ challengeId }),
-    Submission.countDocuments({ challengeId, status: 'submitted' }),
-    Submission.countDocuments({ challengeId, status: 'underReview' }),
-    Submission.countDocuments({ challengeId, status: 'shortlisted' }),
-    Submission.countDocuments({ challengeId, status: 'winner' }),
-    Submission.countDocuments({ challengeId, status: 'rejected' })
+  const counts = await Submission.aggregate([
+    { $match: { challengeId: new mongoose.Types.ObjectId(challengeId) } },
+    { $group: { _id: '$status', count: { $sum: 1 } } }
   ]);
+  const map: Record<string, number> = {};
+  let totalSubmissions = 0;
+  for (const row of counts) {
+    map[String(row._id)] = row.count;
+    totalSubmissions += row.count;
+  }
 
   res.status(200).json({
     success: true,
@@ -282,15 +413,14 @@ export async function getLiveSubmissionStats(req: Request, res: Response): Promi
       challengeId,
       totalSubmissions,
       byStatus: {
-        draft: draftCount,
-        inReview: reviewCount,
-        prototypeTest: prototypeCount,
-        accepted: acceptedCount,
-        rejected: rejectedCount
+        draft: map.submitted ?? 0,
+        inReview: map.underReview ?? 0,
+        prototypeTest: map.shortlisted ?? 0,
+        accepted: map.winner ?? 0,
+        rejected: map.rejected ?? 0
       },
-      liveCount: draftCount + reviewCount,
+      liveCount: (map.submitted ?? 0) + (map.underReview ?? 0),
       timestamp: new Date()
     }
   });
 }
-

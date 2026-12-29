@@ -1,25 +1,44 @@
 "use strict";
 /*
- * Purpose: Zod validation middleware.
- * Author: Copilot
- * Date: 2026-06-28
+ * Purpose: Zod validation middleware for body, query, and params.
  */
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.validateBody = validateBody;
+exports.validateQuery = validateQuery;
+exports.validateParams = validateParams;
 const errorHandler_middleware_1 = require("./errorHandler.middleware");
-/**
- * Validate a request payload with a Zod schema.
- * @param schema The Zod schema used to validate the request.
- * @returns Express middleware.
- * @throws Validation error when parsing fails.
- */
+function formatIssues(error) {
+    return error.issues
+        .map((issue) => (issue.path.length > 0 ? `${issue.path.join('.')}: ${issue.message}` : issue.message))
+        .join(', ');
+}
 function validateBody(schema) {
-    return (req, res, next) => {
+    return (req, _res, next) => {
         const result = schema.safeParse(req.body);
         if (!result.success) {
-            return next((0, errorHandler_middleware_1.validationError)(result.error.issues.map((issue) => issue.message).join(', ')));
+            return next((0, errorHandler_middleware_1.validationError)(formatIssues(result.error)));
         }
         req.body = result.data;
+        return next();
+    };
+}
+function validateQuery(schema) {
+    return (req, _res, next) => {
+        const result = schema.safeParse(req.query);
+        if (!result.success) {
+            return next((0, errorHandler_middleware_1.validationError)(formatIssues(result.error)));
+        }
+        req.query = result.data;
+        return next();
+    };
+}
+function validateParams(schema) {
+    return (req, _res, next) => {
+        const result = schema.safeParse(req.params);
+        if (!result.success) {
+            return next((0, errorHandler_middleware_1.validationError)(formatIssues(result.error)));
+        }
+        req.params = result.data;
         return next();
     };
 }

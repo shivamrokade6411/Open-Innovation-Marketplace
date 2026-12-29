@@ -1,56 +1,56 @@
-/*
- * Purpose: Edit user profile page (protected).
- * Author: GitHub Copilot
- * Date: 2026-08-17
- */
+'use client';
 
-import { getServerSession } from 'next-auth';
-import { redirect } from 'next/navigation';
-import { authOptions } from '../../../../lib/auth';
-import { prisma } from '../../../../lib/prisma';
+import { useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+import { useSelector } from 'react-redux';
+import { Loader2 } from 'lucide-react';
 import { EditProfileForm } from '../../../../components/profile/EditProfileForm';
+import type { RootState } from '../../../../store';
 
-export default async function EditProfilePage() {
-  const session = await getServerSession(authOptions);
+export default function EditProfilePage() {
+  const router = useRouter();
+  const { user, isAuthenticated, initialized } = useSelector((state: RootState) => state.auth);
 
-  if (!session?.user?.email) {
-    redirect('/login');
-  }
+  useEffect(() => {
+    if (initialized && !isAuthenticated) {
+      router.replace('/login?next=/dashboard/edit-profile');
+    }
+  }, [initialized, isAuthenticated, router]);
 
-  const user = await prisma.user.findUnique({
-    where: { email: session.user.email },
-    select: {
-      id: true,
-      name: true,
-      username: true,
-      email: true,
-      avatar: true,
-      bio: true,
-      location: true,
-      skills: true,
-      githubUrl: true,
-      linkedinUrl: true,
-      twitterUrl: true,
-      portfolioUrl: true,
-    },
-  });
-
-  if (!user) {
-    redirect('/login');
+  if (!initialized || !user) {
+    return (
+      <div className="flex min-h-[60vh] items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin text-indigo-500" />
+      </div>
+    );
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950">
-      <div className="container mx-auto px-6 py-12 md:px-12 lg:px-24">
-        <div className="max-w-2xl mx-auto">
-          <div className="mb-8">
-            <h1 className="text-3xl font-bold text-white">Edit Profile</h1>
-            <p className="text-slate-400 mt-2">Update your public profile information</p>
-          </div>
-
-          <EditProfileForm user={user} />
-        </div>
+    <div className="mx-auto max-w-3xl px-4 py-10 sm:px-6 lg:px-8">
+      <div className="mb-8">
+        <h1 className="text-3xl font-bold text-slate-900 dark:text-white">Edit Profile</h1>
+        <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
+          Update your public profile details, skills, and portfolio links.
+        </p>
       </div>
+
+      <EditProfileForm
+        user={{
+          id: user.id ?? user._id ?? '',
+          name: user.name,
+          email: user.email,
+          role: user.role,
+          avatar: user.avatar,
+          bio: user.bio,
+          location: user.location,
+          skills: user.skills,
+          githubUrl: user.github,
+          linkedinUrl: user.linkedin,
+          portfolioUrl: user.portfolioUrl,
+          companyName: user.companyName,
+          industry: user.industry
+        }}
+      />
     </div>
   );
 }

@@ -58,6 +58,7 @@ export default function NewChallengeWizard(): JSX.Element {
         title,
         description,
         problemStatement,
+        expectedSolution,
         techStack,
         category,
         difficulty,

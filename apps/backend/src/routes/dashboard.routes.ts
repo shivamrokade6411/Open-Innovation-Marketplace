@@ -1,14 +1,13 @@
 /*
  * Purpose: Dashboard routing declarations.
- * Author: Antigravity Pair Programmer
- * Date: 2026-08-14
  */
 
 import { Router } from 'express';
 import { authenticateJWT } from '../middleware/auth.middleware';
 import {
-  getParticipantDashboard,
   getCompanyDashboard,
+  getParticipantDashboard,
+  getSavedChallengeStatus,
   toggleSaveChallenge
 } from '../controllers/dashboard.controller';
 
@@ -16,4 +15,5 @@ export const dashboardRouter = Router();
 
 dashboardRouter.get('/participant', authenticateJWT, getParticipantDashboard);
 dashboardRouter.get('/company', authenticateJWT, getCompanyDashboard);
+dashboardRouter.get('/challenges/:challengeId/save', authenticateJWT, getSavedChallengeStatus);
 dashboardRouter.post('/challenges/:challengeId/save', authenticateJWT, toggleSaveChallenge);

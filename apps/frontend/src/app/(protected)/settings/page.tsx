@@ -6,10 +6,11 @@ import { useSelector } from 'react-redux';
 import { useAppDispatch } from '../../../lib/useAppDispatch';
 import { RootState } from '../../../store';
 import { updateProfileThunk } from '../../../store/authSlice';
+import { api } from '../../../services/api';
 import { Avatar } from '../../../components/ui/Avatar';
 import { Button } from '../../../components/ui/Button';
 import { Input } from '../../../components/ui/Input';
-import { User, Mail, Shield, Sparkles, Check, AlertCircle, Loader2 } from 'lucide-react';
+import { User, Mail, Shield, Sparkles, Check, AlertCircle, Loader2, Lock } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 export default function SettingsPage(): JSX.Element {
@@ -22,6 +23,34 @@ export default function SettingsPage(): JSX.Element {
   const [bio, setBio] = useState('');
   const [isSaving, setIsSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
+  const [changingPassword, setChangingPassword] = useState(false);
+
+  const handlePasswordChange = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!currentPassword || newPassword.length < 8) {
+      toast.error('Enter your current password and a new password (min 8 characters).');
+      return;
+    }
+    if (newPassword !== confirmNewPassword) {
+      toast.error('New passwords do not match.');
+      return;
+    }
+    setChangingPassword(true);
+    try {
+      await api.post('/api/auth/change-password', { currentPassword, newPassword });
+      toast.success('Password updated successfully!');
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmNewPassword('');
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || 'Failed to update password.');
+    } finally {
+      setChangingPassword(false);
+    }
+  };
 
   useEffect(() => {
     if (!isLoading && !isAuthenticated) {
@@ -210,6 +239,57 @@ export default function SettingsPage(): JSX.Element {
                 ) : (
                   'Save Changes'
                 )}
+              </Button>
+            </div>
+          </form>
+        </div>
+
+        {/* Security / Change Password Card */}
+        <div className="rounded-2xl border border-white/10 bg-slate-900/60 backdrop-blur-xl p-6 sm:p-8 shadow-2xl space-y-6">
+          <div>
+            <h2 className="text-xl font-bold text-white flex items-center gap-2">
+              <Lock className="h-5 w-5 text-indigo-400" /> Security & Password
+            </h2>
+            <p className="mt-1 text-xs text-slate-400">
+              Updating your password will revoke all other active sessions.
+            </p>
+          </div>
+          <form onSubmit={(e) => void handlePasswordChange(e)} className="space-y-4">
+            <div className="space-y-1.5">
+              <label className="block text-sm font-medium text-slate-300">Current Password</label>
+              <Input
+                type="password"
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                placeholder="Enter current password"
+                className="bg-slate-950/70 border-white/10 text-white"
+              />
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <label className="block text-sm font-medium text-slate-300">New Password</label>
+                <Input
+                  type="password"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder="Min 8 characters"
+                  className="bg-slate-950/70 border-white/10 text-white"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label className="block text-sm font-medium text-slate-300">Confirm New Password</label>
+                <Input
+                  type="password"
+                  value={confirmNewPassword}
+                  onChange={(e) => setConfirmNewPassword(e.target.value)}
+                  placeholder="Repeat new password"
+                  className="bg-slate-950/70 border-white/10 text-white"
+                />
+              </div>
+            </div>
+            <div className="flex justify-end pt-2">
+              <Button type="submit" loading={changingPassword}>
+                Update Password
               </Button>
             </div>
           </form>

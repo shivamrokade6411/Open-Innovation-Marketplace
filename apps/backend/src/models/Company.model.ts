@@ -9,9 +9,9 @@ import type { ICompany } from '@oim/shared';
 
 const companySchema = new Schema<any>(
   {
-    userId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    userId: { type: Schema.Types.ObjectId, ref: 'User', required: true, unique: true },
     companyName: { type: String, required: true, trim: true },
-    slug: { type: String, unique: true, sparse: true, trim: true, index: true },
+    slug: { type: String, unique: true, sparse: true, trim: true },
     logo: { type: String },
     description: { type: String },
     industry: { type: String, index: true },

@@ -8,7 +8,8 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../../services/api';
-import { useSession } from 'next-auth/react';
+import { useSelector } from 'react-redux';
+import type { RootState } from '../../../store';
 import Link from 'next/link';
 import {
   Trophy,
@@ -32,7 +33,7 @@ const itemVariants = {
 };
 
 export default function ParticipantDashboard(): JSX.Element {
-  const { data: session } = useSession();
+  const authUser = useSelector((state: RootState) => state.auth.user);
 
   // Fetch Participant dashboard metrics
   const { data: response, isLoading, error } = useQuery({
@@ -78,10 +79,10 @@ export default function ParticipantDashboard(): JSX.Element {
         </div>
         <div className="max-w-2xl space-y-4">
           <span className="bg-brand-primary/20 text-brand-primary border border-brand-primary/30 rounded-full px-3.5 py-1 text-xs font-bold uppercase tracking-wider inline-flex items-center gap-1.5">
-            <Trophy className="h-3 w-3" /> Level 2 Innovator
+            <Trophy className="h-3 w-3" /> Innovator Dashboard
           </span>
           <h1 className="text-4xl md:text-5xl font-black tracking-tight text-white leading-tight">
-            Welcome back, <span className="bg-gradient-to-r from-brand-primary to-purple-400 bg-clip-text text-transparent">{user?.name || session?.user?.name}</span>
+            Welcome back, <span className="bg-gradient-to-r from-brand-primary to-purple-400 bg-clip-text text-transparent">{user?.name || authUser?.name}</span>
           </h1>
           <p className="text-white/60 text-base leading-relaxed">
             Ready to solve today's challenge? You currently rank{' '}

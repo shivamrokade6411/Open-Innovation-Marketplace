@@ -21,16 +21,19 @@ const submissionSchema = new Schema<any>(
     files: { type: [String], default: [] },
     techStack: { type: [String], default: [] },
     status: { type: String, enum: ['submitted', 'underReview', 'shortlisted', 'winner', 'rejected'], default: 'submitted', index: true },
-    score: { type: Number, default: 0, index: true },
+    score: { type: Number, default: 0 },
     aiScore: { type: Number, default: 0 },
     aiFeedback: {
       summary: { type: String, default: '' },
+      problemUnderstanding: { type: String, default: '' },
+      technicalImplementation: { type: String, default: '' },
       codeQuality: { type: Number, default: 0 },
       innovation: { type: Number, default: 0 },
       plagiarismScore: { type: Number, default: 0 },
       strengths: { type: [String], default: [] },
       weaknesses: { type: [String], default: [] },
-      suggestions: { type: [String], default: [] }
+      suggestions: { type: [String], default: [] },
+      isAdvisory: { type: Boolean, default: true }
     },
     reviewNotes: { type: String },
     rank: { type: Number },

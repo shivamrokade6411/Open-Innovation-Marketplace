@@ -1,6 +1,6 @@
 'use client';
 
-import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { cloneElement, forwardRef, isValidElement, type ButtonHTMLAttributes, type ReactElement, type ReactNode } from 'react';
 import { motion } from 'framer-motion';
 import { cn } from '../../lib/utils';
 
@@ -16,10 +16,10 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
   ({ className, variant = 'primary', size = 'md', loading = false, leftIcon, rightIcon, asChild = false, children, disabled, ...props }, ref) => {
     const variantClasses = {
-      primary: 'bg-gradient-to-r from-primary to-secondary text-white hover:opacity-95 shadow-lg shadow-primary/20 hover:shadow-primary/30 border border-transparent',
-      secondary: 'bg-slate-100 dark:bg-surface-card-dark text-slate-800 dark:text-slate-100 hover:bg-slate-200 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800',
-      ghost: 'bg-transparent text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-850',
-      danger: 'bg-danger text-white hover:bg-danger/90 border border-transparent',
+      primary: 'bg-gradient-to-r from-indigo-600 to-cyan-500 text-white hover:opacity-95 shadow-lg shadow-indigo-500/20 hover:shadow-indigo-500/30 border border-transparent',
+      secondary: 'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-100 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700',
+      ghost: 'bg-transparent text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800',
+      danger: 'bg-red-600 text-white hover:bg-red-700 border border-transparent',
       outline: 'border border-slate-300 bg-transparent text-slate-900 dark:border-slate-700 dark:text-white hover:bg-slate-100 dark:hover:bg-slate-800'
     }[variant];
 
@@ -30,28 +30,29 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       xl: 'h-14 px-8 text-lg rounded-2xl'
     }[size];
 
-    if (asChild) {
-      return (
-        <span className={cn('inline-flex', className)}>
-          {children}
-        </span>
-      );
+    const composedClasses = cn(
+      'inline-flex items-center justify-center gap-2 font-semibold transition focus:outline-none focus:ring-2 focus:ring-cyan-500 disabled:cursor-not-allowed disabled:opacity-50 shrink-0 select-none',
+      variantClasses,
+      sizeClasses,
+      className
+    );
+
+    if (asChild && isValidElement(children)) {
+      const child = children as ReactElement<{ className?: string }>;
+      return cloneElement(child, {
+        className: cn(composedClasses, child.props.className)
+      });
     }
 
     return (
       <motion.button
         ref={ref as any}
-        whileHover={{ scale: 1.02 }}
-        whileTap={{ scale: 0.98 }}
-        transition={{ type: 'spring', stiffness: 500, damping: 20 }}
-        className={cn(
-          'inline-flex items-center justify-center gap-2 font-semibold transition focus:outline-none focus:ring-2 focus:ring-accent disabled:cursor-not-allowed disabled:opacity-50 shrink-0 select-none',
-          variantClasses,
-          sizeClasses,
-          className
-        )}
+        whileHover={{ scale: disabled || loading ? 1 : 1.01 }}
+        whileTap={{ scale: disabled || loading ? 1 : 0.98 }}
+        transition={{ type: 'spring', stiffness: 500, damping: 25 }}
+        className={composedClasses}
         disabled={disabled || loading}
-        {...props as any}
+        {...(props as any)}
       >
         {loading ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" /> : leftIcon}
         <span>{children}</span>

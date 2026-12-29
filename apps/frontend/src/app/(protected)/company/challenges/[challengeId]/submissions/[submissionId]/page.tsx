@@ -347,32 +347,57 @@ export default function SubmissionReviewPage(): JSX.Element {
 
             <div className="grid gap-2 grid-cols-2">
               <button
-                onClick={() => updateStatusMutation.mutate('shortlisted')}
-                className="bg-white/5 hover:bg-white/10 border border-white/10 text-white rounded-xl py-2.5 text-xs font-semibold transition"
+                disabled={updateStatusMutation.isPending}
+                onClick={() => {
+                  if (window.confirm('Shortlist this submission?')) {
+                    updateStatusMutation.mutate('shortlisted');
+                  }
+                }}
+                className="bg-white/5 hover:bg-white/10 border border-white/10 text-white rounded-xl py-2.5 text-xs font-semibold transition disabled:opacity-50"
               >
                 Shortlist
               </button>
               <button
-                onClick={() => updateStatusMutation.mutate('rejected')}
-                className="bg-red-500/10 hover:bg-red-500/20 border border-red-500/25 text-red-500 rounded-xl py-2.5 text-xs font-semibold transition"
+                disabled={updateStatusMutation.isPending}
+                onClick={() => {
+                  if (window.confirm('Reject this submission? The innovator will be notified.')) {
+                    updateStatusMutation.mutate('rejected');
+                  }
+                }}
+                className="bg-red-500/10 hover:bg-red-500/20 border border-red-500/25 text-red-500 rounded-xl py-2.5 text-xs font-semibold transition disabled:opacity-50"
               >
                 Reject
               </button>
               <button
-                onClick={() => updateStatusMutation.mutate('finalist')}
-                className="bg-purple-500/10 hover:bg-purple-500/20 border border-purple-500/25 text-purple-400 rounded-xl py-2.5 text-xs font-semibold transition col-span-2"
+                disabled={updateStatusMutation.isPending}
+                onClick={() => {
+                  if (window.confirm('Mark this submission as a finalist?')) {
+                    updateStatusMutation.mutate('finalist');
+                  }
+                }}
+                className="bg-purple-500/10 hover:bg-purple-500/20 border border-purple-500/25 text-purple-400 rounded-xl py-2.5 text-xs font-semibold transition col-span-2 disabled:opacity-50"
               >
                 Mark Finalist
               </button>
               <button
-                onClick={() => updateStatusMutation.mutate('winner')}
-                className="bg-emerald-500 hover:bg-emerald-500/90 text-slate-950 rounded-xl py-2.5 text-xs font-bold transition"
+                disabled={updateStatusMutation.isPending}
+                onClick={() => {
+                  if (window.confirm('Select this submission as the WINNER? This will award wins and innovation score points.')) {
+                    updateStatusMutation.mutate('winner');
+                  }
+                }}
+                className="bg-emerald-500 hover:bg-emerald-500/90 text-slate-950 rounded-xl py-2.5 text-xs font-bold transition disabled:opacity-50"
               >
                 Select Winner
               </button>
               <button
-                onClick={() => updateStatusMutation.mutate('runner_up')}
-                className="bg-white hover:bg-white/90 text-slate-950 rounded-xl py-2.5 text-xs font-bold transition"
+                disabled={updateStatusMutation.isPending}
+                onClick={() => {
+                  if (window.confirm('Select this submission as runner-up?')) {
+                    updateStatusMutation.mutate('runner_up');
+                  }
+                }}
+                className="bg-white hover:bg-white/90 text-slate-950 rounded-xl py-2.5 text-xs font-bold transition disabled:opacity-50"
               >
                 Select Runner-up
               </button>

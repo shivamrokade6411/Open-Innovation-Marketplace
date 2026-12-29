@@ -1,66 +1,62 @@
 /*
- * Purpose: Socket.io client hook for realtime features.
- * Author: Copilot
- * Date: 2026-06-28
+ * Purpose: Reusable authenticated Socket.io client hook.
+ * Connects to the backend origin with an in-memory socket token issued via HTTP-only cookie auth.
  */
 
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { io, type Socket } from 'socket.io-client';
+import { api } from '../services/api';
 
-export interface UseSocketResult {
-  socket: Socket | null;
-  isConnected: boolean;
-  lastError: string | null;
+function getBackendSocketOrigin(): string {
+  if (typeof window === 'undefined') return 'http://localhost:5000';
+  const configured = process.env.NEXT_PUBLIC_BACKEND_URL?.trim();
+  if (configured) return configured.replace(/\/+$/, '');
+  return window.location.origin;
 }
 
-/**
- * Initialize a Socket.io client with auth token awareness.
- * @param token Access token for the current session.
- * @returns Socket connection state and instance.
- * @throws Never throws.
- */
-export function useSocket(token: string | null): UseSocketResult {
-  const [isConnected, setIsConnected] = useState(false);
-  const [lastError, setLastError] = useState<string | null>(null);
-
-  const socket = useMemo(() => {
-    if (!token) {
-      return null;
-    }
-    const backendUrl = (process.env.NEXT_PUBLIC_BACKEND_URL ?? 'http://localhost:5000').replace(/\/+$/, '');
-    return io(backendUrl, {
-      path: '/socket.io',
-      transports: ['websocket'],
-      auth: { token },
-      autoConnect: true,
-      reconnection: true,
-      reconnectionAttempts: 5
-    });
-  }, [token]);
+export function useSocket(namespace = '/notifications', enabled = true): Socket | null {
+  const [socket, setSocket] = useState<Socket | null>(null);
 
   useEffect(() => {
-    if (!socket) {
-      setIsConnected(false);
-      return;
+    if (!enabled) {
+      setSocket(null);
+      return undefined;
     }
 
-    const connect = (): void => setIsConnected(true);
-    const disconnect = (): void => setIsConnected(false);
-    const error = (err: Error): void => setLastError(err.message);
+    let active = true;
+    let instance: Socket | null = null;
 
-    socket.on('connect', connect);
-    socket.on('disconnect', disconnect);
-    socket.on('connect_error', error);
+    async function connect(): Promise<void> {
+      try {
+        const res = await api.get('/api/auth/socket-token');
+        const token = res.data?.data?.token as string | undefined;
+        if (!active || !token) return;
+
+        instance = io(`${getBackendSocketOrigin()}${namespace}`, {
+          auth: { token },
+          withCredentials: true,
+          transports: ['websocket', 'polling']
+        });
+
+        if (active) {
+          setSocket(instance);
+        }
+      } catch {
+        // Unauthenticated or backend unreachable
+        if (active) setSocket(null);
+      }
+    }
+
+    void connect();
 
     return () => {
-      socket.off('connect', connect);
-      socket.off('disconnect', disconnect);
-      socket.off('connect_error', error);
-      socket.disconnect();
+      active = false;
+      instance?.disconnect();
+      setSocket(null);
     };
-  }, [socket]);
+  }, [namespace, enabled]);
 
-  return { socket, isConnected, lastError };
+  return socket;
 }

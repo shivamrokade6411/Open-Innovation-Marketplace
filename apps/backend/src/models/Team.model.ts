@@ -21,7 +21,7 @@ const teamSchema = new Schema<any>(
     ],
     inviteCode: { type: String, required: true, unique: true },
     maxMembers: { type: Number, default: 5 },
-    status: { type: String, default: 'active' },
+    status: { type: String, enum: ['draft', 'active', 'locked', 'disbanded'], default: 'active' },
     logo: { type: String, default: '' },
     submissionId: { type: Schema.Types.ObjectId, ref: 'Submission' }
   },
@@ -29,5 +29,6 @@ const teamSchema = new Schema<any>(
 );
 
 teamSchema.index({ leaderId: 1 });
+teamSchema.index({ 'members.userId': 1 });
 
 export const Team: mongoose.Model<ITeam> = mongoose.models.Team || mongoose.model<ITeam>('Team', teamSchema);

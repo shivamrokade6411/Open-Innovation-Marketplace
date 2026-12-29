@@ -8,8 +8,9 @@
 
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useSelector } from 'react-redux';
 import { api } from '../../../services/api';
-import { useSession } from 'next-auth/react';
+import type { RootState } from '../../../store';
 import { useRouter } from 'next/navigation';
 import {
   Trophy,
@@ -31,9 +32,10 @@ import toast from 'react-hot-toast';
 import { Button } from '../../../components/ui/Button';
 
 export default function AdminPanelPage(): JSX.Element {
-  const { data: session, status } = useSession();
+  const { user, initialized } = useSelector((state: RootState) => state.auth);
   const router = useRouter();
   const queryClient = useQueryClient();
+  const isAdmin = user?.role === 'admin';
   const [activeTab, setActiveTab] = useState<'analytics' | 'companies' | 'challenges' | 'payments' | 'blog'>('analytics');
 
   // Blog creation form state
@@ -53,7 +55,7 @@ export default function AdminPanelPage(): JSX.Element {
       const res = await api.get('/api/admin/analytics');
       return res.data.data;
     },
-    enabled: (session?.user as any)?.role === 'admin'
+    enabled: isAdmin
   });
 
   // Fetch users & companies
@@ -63,7 +65,7 @@ export default function AdminPanelPage(): JSX.Element {
       const res = await api.get('/api/admin/users');
       return res.data.data;
     },
-    enabled: (session?.user as any)?.role === 'admin'
+    enabled: isAdmin
   });
 
   // Fetch payments list
@@ -73,17 +75,17 @@ export default function AdminPanelPage(): JSX.Element {
       const res = await api.get('/api/admin/payments');
       return res.data.data;
     },
-    enabled: (session?.user as any)?.role === 'admin'
+    enabled: isAdmin
   });
 
   // Fetch challenges
   const { data: challengesRes } = useQuery({
     queryKey: ['admin-challenges'],
     queryFn: async () => {
-      const res = await api.get('/api/challenges?limit=50');
+      const res = await api.get('/api/challenges?status=all&limit=50');
       return res.data.data;
     },
-    enabled: (session?.user as any)?.role === 'admin'
+    enabled: isAdmin
   });
 
   // Company verification mutation
@@ -163,16 +165,16 @@ export default function AdminPanelPage(): JSX.Element {
     }
   });
 
-  if (status === 'loading') {
+  if (!initialized) {
     return (
       <div className="flex h-screen items-center justify-center bg-slate-950 text-white">
-        <Loader2 className="h-8 w-8 text-brand-primary animate-spin" />
+        <Loader2 className="h-8 w-8 text-indigo-500 animate-spin" />
       </div>
     );
   }
 
-  // Double check authorization on client side (fallback protection, server endpoints are fully secure)
-  if ((session?.user as any)?.role !== 'admin') {
+  // Double check authorization on client side (server endpoints also enforce adminOnly)
+  if (!isAdmin) {
     return (
       <div className="flex h-screen flex-col items-center justify-center text-center bg-slate-950 text-white space-y-4">
         <Lock className="h-16 w-16 text-red-500" />
@@ -185,6 +187,7 @@ export default function AdminPanelPage(): JSX.Element {
 
   const metrics = analyticsRes?.metrics || {
     users: 0,
+    innovators: 0,
     companies: 0,
     challenges: 0,
     activeChallenges: 0,
@@ -192,13 +195,12 @@ export default function AdminPanelPage(): JSX.Element {
     totalEarningsUSD: 0
   };
 
-  // Recharts Chart Formats
-  const areaData = [
-    { name: 'Jan', users: 20, submissions: 5 },
-    { name: 'Mar', users: 50, submissions: 22 },
-    { name: 'May', users: 80, submissions: 45 },
-    { name: 'Jul', users: 120, submissions: 82 }
-  ];
+  // Real monthly chart series from MongoDB aggregation
+  const areaData = (analyticsRes?.activitySeries || []).map((point: any) => ({
+    name: point.month,
+    users: point.users ?? 0,
+    submissions: point.submissions ?? 0
+  }));
 
   const pieData = [
     { name: 'Companies', value: metrics.companies },
@@ -337,15 +339,20 @@ export default function AdminPanelPage(): JSX.Element {
                       <td className="px-6 py-4 font-semibold capitalize text-purple-400">{user.role}</td>
                       <td className="px-6 py-4">
                         <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold uppercase ${
-                          user.isVerified ? 'bg-emerald-500/10 text-emerald-400' : 'bg-yellow-500/10 text-yellow-500'
+                          user.company?.verificationStatus === 'verified' ? 'bg-emerald-500/10 text-emerald-400' : 'bg-yellow-500/10 text-yellow-500'
                         }`}>
-                          {user.isVerified ? 'verified' : 'pending'}
+                          {user.company?.verificationStatus || 'pending'}
                         </span>
                       </td>
                       <td className="px-6 py-4 text-right">
-                        {!user.isVerified ? (
+                        {user.company?.verificationStatus !== 'verified' ? (
                           <button
-                            onClick={() => verifyCompanyMutation.mutate({ companyId: user._id, status: 'verified' })}
+                            onClick={() => {
+                              const targetId = user.company?._id || user.id || user._id;
+                              if (window.confirm(`Verify company "${user.company?.companyName || user.name}"?`)) {
+                                verifyCompanyMutation.mutate({ companyId: targetId, status: 'verified' });
+                              }
+                            }}
                             className="bg-brand-primary hover:bg-brand-primary/95 text-white text-xs px-3 py-1.5 rounded-lg font-semibold transition"
                           >
                             Verify Partner
@@ -393,14 +400,22 @@ export default function AdminPanelPage(): JSX.Element {
                       <td className="px-6 py-4 text-right flex justify-end gap-2">
                         {c.status === 'active' ? (
                           <button
-                            onClick={() => moderateChallengeMutation.mutate({ challengeId: c._id, status: 'draft' })}
+                            onClick={() => {
+                              if (window.confirm(`Suspend challenge "${c.title}" back to draft?`)) {
+                                moderateChallengeMutation.mutate({ challengeId: c._id, status: 'draft' });
+                              }
+                            }}
                             className="bg-yellow-500/10 hover:bg-yellow-500/20 text-yellow-500 border border-yellow-500/20 text-xs px-3 py-1.5 rounded-lg transition"
                           >
                             Suspend (Draft)
                           </button>
                         ) : (
                           <button
-                            onClick={() => moderateChallengeMutation.mutate({ challengeId: c._id, status: 'active' })}
+                            onClick={() => {
+                              if (window.confirm(`Approve and publish challenge "${c.title}"?`)) {
+                                moderateChallengeMutation.mutate({ challengeId: c._id, status: 'active' });
+                              }
+                            }}
                             className="bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-500 border border-emerald-500/20 text-xs px-3 py-1.5 rounded-lg transition"
                           >
                             Approve Live

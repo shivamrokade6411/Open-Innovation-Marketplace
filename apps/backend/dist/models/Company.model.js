@@ -41,9 +41,9 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.Company = void 0;
 const mongoose_1 = __importStar(require("mongoose"));
 const companySchema = new mongoose_1.Schema({
-    userId: { type: mongoose_1.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    userId: { type: mongoose_1.Schema.Types.ObjectId, ref: 'User', required: true, unique: true },
     companyName: { type: String, required: true, trim: true },
-    slug: { type: String, unique: true, sparse: true, trim: true, index: true },
+    slug: { type: String, unique: true, sparse: true, trim: true },
     logo: { type: String },
     description: { type: String },
     industry: { type: String, index: true },

@@ -1,51 +1,82 @@
 /*
- * Purpose: Shared Axios client for frontend services.
- * Author: Copilot
- * Date: 2026-06-28
+ * Purpose: Shared Axios client for frontend services using HTTP-only cookie authentication
+ * with queued silent refresh token rotation on 401 responses.
  */
 
-import axios from 'axios';
+import axios, { type AxiosRequestConfig } from 'axios';
 
 export const api = axios.create({
-  baseURL: typeof window === 'undefined'
-    ? (process.env.NEXT_PUBLIC_BACKEND_URL ?? 'http://localhost:5000').replace(/\/+$/, '')
-    : '', // Use relative paths on client-side to route via Next.js proxy rewrites
+  baseURL:
+    typeof window === 'undefined'
+      ? (process.env.NEXT_PUBLIC_BACKEND_URL ?? 'http://localhost:5000').replace(/\/+$/, '')
+      : '',
   withCredentials: true,
   headers: { 'Content-Type': 'application/json' }
 });
 
-api.interceptors.request.use((config) => {
-  if (typeof window !== 'undefined') {
-    const token = localStorage.getItem('accessToken');
-    if (token && !config.headers.Authorization) {
-      config.headers.Authorization = `Bearer ${token}`;
+interface QueuedRequest {
+  resolve: (value?: unknown) => void;
+  reject: (reason?: unknown) => void;
+}
+
+let isRefreshing = false;
+let failedQueue: QueuedRequest[] = [];
+
+function processQueue(error: unknown | null): void {
+  for (const prom of failedQueue) {
+    if (error) {
+      prom.reject(error);
+    } else {
+      prom.resolve();
     }
   }
-  return config;
-});
+  failedQueue = [];
+}
+
+const SKIP_REFRESH_URLS = [
+  '/api/auth/login',
+  '/api/auth/register',
+  '/api/auth/refresh-token',
+  '/api/auth/logout',
+  '/api/auth/forgot-password',
+  '/api/auth/reset-password'
+];
 
 api.interceptors.response.use(
   (response) => response,
   async (error) => {
-    const originalRequest = error.config;
-    if (error.response?.status === 401 && !originalRequest._retry && typeof window !== 'undefined') {
-      const refreshToken = localStorage.getItem('refreshToken');
-      if (refreshToken) {
-        originalRequest._retry = true;
-        try {
-          const res = await axios.post('/api/auth/refresh-token', { refreshToken }, { withCredentials: true });
-          const newAccessToken = res.data?.data?.tokens?.accessToken;
-          if (newAccessToken) {
-            localStorage.setItem('accessToken', newAccessToken);
-            originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
-            return api(originalRequest);
-          }
-        } catch {
-          localStorage.removeItem('accessToken');
-          localStorage.removeItem('refreshToken');
-        }
-      }
+    const originalRequest = error.config as (AxiosRequestConfig & { _retry?: boolean }) | undefined;
+    const status = error.response?.status;
+    const url = originalRequest?.url ?? '';
+
+    if (
+      status !== 401 ||
+      !originalRequest ||
+      originalRequest._retry ||
+      typeof window === 'undefined' ||
+      SKIP_REFRESH_URLS.some((prefix) => url.includes(prefix))
+    ) {
+      return Promise.reject(error);
     }
-    return Promise.reject(error);
+
+    if (isRefreshing) {
+      return new Promise((resolve, reject) => {
+        failedQueue.push({ resolve, reject });
+      }).then(() => api(originalRequest));
+    }
+
+    originalRequest._retry = true;
+    isRefreshing = true;
+
+    try {
+      await axios.post('/api/auth/refresh-token', {}, { withCredentials: true });
+      processQueue(null);
+      return api(originalRequest);
+    } catch (refreshError) {
+      processQueue(refreshError);
+      return Promise.reject(refreshError);
+    } finally {
+      isRefreshing = false;
+    }
   }
 );

@@ -1,33 +1,14 @@
 /*
- * Purpose: Email delivery helpers.
- * Author: Copilot
- * Date: 2026-06-28
+ * Purpose: Transactional email service wrapper.
  */
 
-import { emailTransport } from '../config/email';
+import { isEmailConfigured, sendTransactionalEmail } from '../config/email';
 
-/**
- * Send a transactional email.
- * @param to Recipient email address.
- * @param subject Email subject.
- * @param text Plain text content.
- * @returns Promise that resolves when the email is queued.
- * @throws Error When the email provider fails.
- */
-export async function sendEmail(to: string, subject: string, text: string): Promise<void> {
-  try {
-    await emailTransport.sendMail({
-      from: process.env.SMTP_USER ?? 'no-reply@openinnovationmarketplace.com',
-      to,
-      subject,
-      text
-    });
-    console.log(`[Email] Sent email to ${to} with subject "${subject}"`);
-  } catch (error) {
-    console.error(`[Email Error] Failed to send email to ${to} (Subject: "${subject}"):`, error);
-    if (process.env.NODE_ENV === 'production') {
-      throw error;
-    }
-    console.warn(`[Email Warning] Non-production environment: proceeding despite email failure. Email text:\n${text}`);
+export async function sendMail(to: string, subject: string, text: string, html?: string): Promise<boolean> {
+  if (!isEmailConfigured()) {
+    console.warn(`[Email] SMTP not configured; skipped sending "${subject}"`);
+    return false;
   }
+  const result = await sendTransactionalEmail({ to, subject, text, html });
+  return result.sent;
 }

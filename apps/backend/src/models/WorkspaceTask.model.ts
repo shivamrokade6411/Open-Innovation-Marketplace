@@ -17,4 +17,6 @@ const workspaceTaskSchema = new Schema<any>(
   { timestamps: true }
 );
 
+workspaceTaskSchema.index({ submissionId: 1, status: 1 });
+
 export const WorkspaceTask: mongoose.Model<any> = mongoose.models.WorkspaceTask || mongoose.model<any>('WorkspaceTask', workspaceTaskSchema);

@@ -6,10 +6,11 @@
 
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { useSession } from 'next-auth/react';
-import { io, Socket } from 'socket.io-client';
+import { useSelector } from 'react-redux';
+import { useSocket } from '../../../../hooks/useSocket';
+import type { RootState } from '../../../../store';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../../../services/api';
 import {
@@ -43,12 +44,14 @@ const GithubIcon = () => (
 
 export default function WorkspacePage(): JSX.Element {
   const { submissionId } = useParams() as { submissionId: string };
-  const { data: session } = useSession();
+  const currentUser = useSelector((state: RootState) => state.auth.user);
+  const session = currentUser ? { user: currentUser } : null;
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<'overview' | 'tasks' | 'members' | 'chat' | 'history'>('overview');
 
-  // Socket state
-  const socketRef = useRef<Socket | null>(null);
+  // Authenticated Socket state
+  const socket = useSocket('/chat', Boolean(submissionId && currentUser));
+  const socketRef = { current: socket };
   const [onlineUsers, setOnlineUsers] = useState<string[]>([]);
   const [typingUsers, setTypingUsers] = useState<string[]>([]);
 
@@ -92,55 +95,54 @@ export default function WorkspacePage(): JSX.Element {
   const versions = workspaceData?.versions || [];
   const activities = workspaceData?.activities || [];
 
-  // Setup sockets
+  // Setup authenticated workspace sockets
   useEffect(() => {
-    if (!submissionId) return;
-
-    const backendUrl = (process.env.NEXT_PUBLIC_BACKEND_URL ?? 'http://localhost:5000').replace(/\/+$/, '');
-    // Create socket connection to /chat namespace
-    const socket = io(`${backendUrl}/chat`, {
-      auth: { token: 'mock-session-or-jwt' }, // backend middleware accepts connection
-      transports: ['websocket']
-    });
-    socketRef.current = socket;
+    if (!submissionId || !socket) return;
 
     socket.emit('join_workspace', submissionId);
 
-    socket.on('user_online', (data: { userId: string }) => {
+    const onOnline = (data: { userId: string }) => {
       setOnlineUsers((prev) => Array.from(new Set([...prev, data.userId])));
-    });
-
-    socket.on('user_offline', (data: { userId: string }) => {
+    };
+    const onOffline = (data: { userId: string }) => {
       setOnlineUsers((prev) => prev.filter((id) => id !== data.userId));
-    });
-
-    socket.on('new_workspace_comment', (comment: any) => {
+    };
+    const onComment = (comment: any) => {
       queryClient.setQueryData(['workspace', submissionId], (old: any) => {
         if (!old) return old;
         return { ...old, comments: [comment, ...old.comments] };
       });
-    });
-
-    socket.on('new_workspace_activity', (activity: any) => {
+    };
+    const onActivity = (activity: any) => {
       queryClient.setQueryData(['workspace', submissionId], (old: any) => {
         if (!old) return old;
         return { ...old, activities: [activity, ...old.activities] };
       });
-    });
-
-    socket.on('user_typing', (data: { userId: string }) => {
+    };
+    const onTyping = (data: { userId: string }) => {
       setTypingUsers((prev) => Array.from(new Set([...prev, data.userId])));
-    });
-
-    socket.on('user_stopped_typing', (data: { userId: string }) => {
+    };
+    const onStopTyping = (data: { userId: string }) => {
       setTypingUsers((prev) => prev.filter((id) => id !== data.userId));
-    });
+    };
+
+    socket.on('user_online', onOnline);
+    socket.on('user_offline', onOffline);
+    socket.on('workspace_comment', onComment);
+    socket.on('workspace_activity', onActivity);
+    socket.on('user_typing', onTyping);
+    socket.on('user_stopped_typing', onStopTyping);
 
     return () => {
       socket.emit('leave_workspace', submissionId);
-      socket.disconnect();
+      socket.off('user_online', onOnline);
+      socket.off('user_offline', onOffline);
+      socket.off('workspace_comment', onComment);
+      socket.off('workspace_activity', onActivity);
+      socket.off('user_typing', onTyping);
+      socket.off('user_stopped_typing', onStopTyping);
     };
-  }, [submissionId, queryClient]);
+  }, [socket, submissionId, queryClient]);
 
   // Mutations
   const createTaskMutation = useMutation({

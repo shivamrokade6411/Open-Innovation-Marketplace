@@ -9,7 +9,7 @@ import type { IInnovatorProfile } from '@oim/shared';
 
 const innovatorProfileSchema = new Schema<any>(
   {
-    userId: { type: Schema.Types.ObjectId, ref: 'User', required: true, unique: true, index: true },
+    userId: { type: Schema.Types.ObjectId, ref: 'User', required: true, unique: true },
     bio: { type: String, default: '' },
     skills: { type: [String], default: [], index: true },
     portfolioLinks: { type: [String], default: [] },
