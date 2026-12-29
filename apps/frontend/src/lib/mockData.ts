@@ -33,7 +33,7 @@ export interface LeaderboardEntry {
   score: number;
   wins: number;
   submissions: number;
-  change: number;
+  change: 'flat' | 'up' | 'down';
 }
 
 export interface MockTask {
