@@ -45,6 +45,8 @@ const submissionSchema = new mongoose_1.Schema({
     userId: { type: mongoose_1.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     title: { type: String, required: true, trim: true },
     description: { type: String, required: true },
+    problemUnderstanding: { type: String, default: '' },
+    proposedSolution: { type: String, default: '' },
     solutionUrl: { type: String },
     githubUrl: { type: String },
     videoUrl: { type: String },

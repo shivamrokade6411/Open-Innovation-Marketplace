@@ -19,6 +19,13 @@ const editProfileSchema = z.object({
   name: z.string().trim().min(2, 'Name must be at least 2 characters').max(120),
   bio: z.string().trim().max(2000, 'Bio must be at most 2000 characters').optional().default(''),
   location: z.string().trim().max(120).optional().default(''),
+  college: z.string().trim().max(200).optional().default(''),
+  degree: z.string().trim().max(120).optional().default(''),
+  branch: z.string().trim().max(120).optional().default(''),
+  graduationYear: z
+    .union([z.coerce.number().int().min(1990).max(2035), z.literal('')])
+    .optional()
+    .default(''),
   avatar: optionalUrl.default(''),
   skills: z.array(z.string().trim().min(1).max(40)).max(30).default([]),
   githubUrl: optionalUrl,
@@ -39,6 +46,10 @@ interface EditProfileFormProps {
     avatar?: string | null;
     bio?: string | null;
     location?: string | null;
+    college?: string | null;
+    degree?: string | null;
+    branch?: string | null;
+    graduationYear?: number | null;
     skills?: string[];
     githubUrl?: string | null;
     linkedinUrl?: string | null;
@@ -66,6 +77,10 @@ export function EditProfileForm({ user }: EditProfileFormProps) {
       name: user.name ?? '',
       bio: user.bio ?? '',
       location: user.location ?? '',
+      college: user.college ?? '',
+      degree: user.degree ?? '',
+      branch: user.branch ?? '',
+      graduationYear: user.graduationYear ?? '',
       avatar: user.avatar ?? '',
       skills: user.skills ?? [],
       githubUrl: user.githubUrl ?? '',
@@ -105,7 +120,14 @@ export function EditProfileForm({ user }: EditProfileFormProps) {
         github: data.githubUrl,
         linkedin: data.linkedinUrl,
         portfolioUrl: data.portfolioUrl,
-        ...(user.role === 'company' ? { companyName: data.companyName, industry: data.industry } : {})
+        ...(user.role === 'company'
+          ? { companyName: data.companyName, industry: data.industry }
+          : {
+              college: data.college,
+              degree: data.degree,
+              branch: data.branch,
+              graduationYear: data.graduationYear === '' ? undefined : Number(data.graduationYear)
+            })
       });
       if (res.data?.data) {
         dispatch(updateUser(res.data.data));
@@ -166,6 +188,31 @@ export function EditProfileForm({ user }: EditProfileFormProps) {
           </div>
         </div>
       </div>
+
+      {user.role !== 'company' && (
+        <div className="space-y-5 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900/60 p-6 backdrop-blur-sm">
+          <h2 className="text-lg font-semibold text-slate-900 dark:text-white">Academic Details</h2>
+          <div className="space-y-1.5">
+            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">College / University</label>
+            <Input {...register('college')} placeholder="Your college or university (any college in India welcome)" />
+          </div>
+          <div className="grid gap-4 sm:grid-cols-3">
+            <div className="space-y-1.5">
+              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">Degree</label>
+              <Input {...register('degree')} placeholder="B.Tech, BCA, M.Tech..." />
+            </div>
+            <div className="space-y-1.5">
+              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">Branch</label>
+              <Input {...register('branch')} placeholder="CSE, IT, ECE..." />
+            </div>
+            <div className="space-y-1.5">
+              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">Graduation Year</label>
+              <Input {...register('graduationYear')} type="number" min={1990} max={2035} placeholder="2027" />
+              {errors.graduationYear && <p className="text-xs text-red-500">{errors.graduationYear.message}</p>}
+            </div>
+          </div>
+        </div>
+      )}
 
       {user.role !== 'company' && (
         <div className="space-y-4 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900/60 p-6 backdrop-blur-sm">

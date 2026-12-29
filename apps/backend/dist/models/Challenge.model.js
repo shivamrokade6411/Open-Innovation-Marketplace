@@ -1,8 +1,6 @@
 "use strict";
 /*
- * Purpose: Challenge persistence model.
- * Author: Copilot
- * Date: 2026-06-28
+ * Purpose: Challenge persistence model supporting Phase 1 technical marketplace and assigned reviewers.
  */
 var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
     if (k2 === undefined) k2 = k;
@@ -40,6 +38,11 @@ var __importStar = (this && this.__importStar) || (function () {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.Challenge = void 0;
 const mongoose_1 = __importStar(require("mongoose"));
+const evaluationCriterionSchema = new mongoose_1.Schema({
+    name: { type: String, required: true, trim: true },
+    weight: { type: Number, required: true, min: 0, max: 100 },
+    description: { type: String, default: '' }
+}, { _id: false });
 const challengeSchema = new mongoose_1.Schema({
     companyId: { type: mongoose_1.Schema.Types.ObjectId, ref: 'Company', required: true, index: true },
     slug: { type: String, unique: true, sparse: true, trim: true },
@@ -47,6 +50,20 @@ const challengeSchema = new mongoose_1.Schema({
     description: { type: String, required: true },
     problemStatement: { type: String, required: true },
     expectedSolution: { type: String, default: '' },
+    expectedOutcome: { type: String, default: '' },
+    eligibility: { type: String, default: 'Open to students from any college or university.' },
+    participationType: { type: String, enum: ['individual', 'team', 'both'], default: 'both' },
+    evaluationCriteria: {
+        type: [evaluationCriterionSchema],
+        default: [
+            { name: 'Problem Understanding', weight: 20, description: 'Clarity and depth of problem analysis' },
+            { name: 'Technical Implementation', weight: 25, description: 'Code quality, architecture, and functionality' },
+            { name: 'Innovation', weight: 20, description: 'Originality and creative problem solving' },
+            { name: 'Usability and Testing', weight: 15, description: 'User experience, reliability, and tests' },
+            { name: 'Documentation and Demo', weight: 20, description: 'README, setup clarity, and live/video demo' }
+        ]
+    },
+    assignedReviewers: { type: [{ type: mongoose_1.Schema.Types.ObjectId, ref: 'User' }], default: [], index: true },
     techStack: { type: [String], default: [] },
     category: { type: String, required: true, index: true },
     difficulty: { type: String, enum: ['easy', 'medium', 'hard', 'expert'], required: true, index: true },

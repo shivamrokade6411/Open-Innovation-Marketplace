@@ -1,30 +1,26 @@
-/*
- * Purpose: Company Dashboard showing posted challenges, submissions count, winners, views, conversion rate, and challenge management table.
- * Author: Antigravity Pair Programmer
- * Date: 2026-08-14
- */
-
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
-import { api } from '../../../../services/api';
+import { useState } from 'react';
 import Link from 'next/link';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  BarChart2,
   Briefcase,
-  Users,
-  Eye,
-  Percent,
   CheckCircle,
+  ClipboardCheck,
+  Clock,
+  ExternalLink,
   Plus,
-  ArrowRight,
-  TrendingUp,
-  FileText,
-  Calendar
+  Users
 } from 'lucide-react';
+import toast from 'react-hot-toast';
+import { api } from '../../../../services/api';
+import { Button } from '../../../../components/ui/Button';
 
 export default function CompanyDashboard(): JSX.Element {
-  // Fetch Company dashboard statistics
+  const queryClient = useQueryClient();
+  const [selectedChallengeId, setSelectedChallengeId] = useState<string | null>(null);
+  const [reviewerEmailInput, setReviewerEmailInput] = useState('');
+
   const { data: response, isLoading, error } = useQuery({
     queryKey: ['company-dashboard'],
     queryFn: async () => {
@@ -33,165 +29,259 @@ export default function CompanyDashboard(): JSX.Element {
     }
   });
 
+  const { data: challengeSubs = [], isLoading: loadingSubs } = useQuery({
+    queryKey: ['company-challenge-submissions', selectedChallengeId],
+    queryFn: async () => {
+      const res = await api.get(`/api/challenges/${selectedChallengeId}/submissions`);
+      return res.data?.data ?? [];
+    },
+    enabled: Boolean(selectedChallengeId)
+  });
+
+  const statusMutation = useMutation({
+    mutationFn: async ({ id, action }: { id: string; action: 'publish' | 'close' }) => {
+      const res = await api.post(`/api/challenges/${id}/${action}`, {});
+      return res.data;
+    },
+    onSuccess: (_data, vars) => {
+      toast.success(vars.action === 'publish' ? 'Challenge published!' : 'Challenge closed for review!');
+      void queryClient.invalidateQueries({ queryKey: ['company-dashboard'] });
+    },
+    onError: (err: any) => {
+      toast.error(err?.response?.data?.message ?? 'Failed to update challenge status.');
+    }
+  });
+
+  const assignReviewersMutation = useMutation({
+    mutationFn: async ({ id, emails }: { id: string; emails: string[] }) => {
+      const res = await api.put(`/api/challenges/${id}/reviewers`, { reviewerEmails: emails });
+      return res.data;
+    },
+    onSuccess: () => {
+      toast.success('Assigned reviewers updated!');
+      setReviewerEmailInput('');
+    },
+    onError: (err: any) => {
+      toast.error(err?.response?.data?.message ?? 'Failed to assign reviewers.');
+    }
+  });
+
   if (isLoading) {
     return (
-      <div className="flex h-[80vh] items-center justify-center text-white">
-        <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-brand-primary" />
+      <div className="flex h-[70vh] items-center justify-center">
+        <div className="h-10 w-10 animate-spin rounded-full border-2 border-indigo-500 border-t-transparent" />
       </div>
     );
   }
 
   if (error || !response) {
     return (
-      <div className="flex h-[80vh] items-center justify-center text-red-500">
-        Failed to load company stats.
+      <div className="flex h-[70vh] items-center justify-center px-4 text-center text-red-500">
+        Failed to load organizer dashboard statistics.
       </div>
     );
   }
 
-  const { metrics, recentChallenges = [] } = response;
+  const { company, metrics, recentChallenges = [] } = response;
+
+  const cards = [
+    { label: 'Published Challenges', value: `${metrics.activeChallenges}/${metrics.totalChallenges}`, icon: Briefcase, color: 'text-indigo-500 bg-indigo-500/10' },
+    { label: 'Total Submissions', value: metrics.totalSubmissions, icon: Users, color: 'text-purple-500 bg-purple-500/10' },
+    { label: 'Pending Reviews', value: metrics.pendingReviews ?? 0, icon: Clock, color: 'text-amber-500 bg-amber-500/10' },
+    { label: 'Shortlisted Projects', value: metrics.shortlistedSubmissions ?? 0, icon: CheckCircle, color: 'text-emerald-500 bg-emerald-500/10' },
+    { label: 'Completed Evaluations', value: metrics.completedEvaluations ?? 0, icon: ClipboardCheck, color: 'text-cyan-500 bg-cyan-500/10' }
+  ];
 
   return (
     <div className="space-y-8 p-1">
-      {/* Title Header */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <h1 className="text-3xl font-black tracking-tight text-white">Company Dashboard</h1>
-          <p className="text-white/60 text-sm mt-1">Track challenges performance, views, and submissions.</p>
+          <h1 className="text-3xl font-black tracking-tight text-slate-900 dark:text-white">
+            {company?.companyName ? `${company.companyName} Dashboard` : 'Organizer Dashboard'}
+          </h1>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+            Manage published challenges, assign authorized reviewers, and evaluate student submissions.
+          </p>
         </div>
-        <Link
-          href="/company/challenges/new"
-          className="bg-brand-primary hover:bg-brand-primary/95 text-white px-5 py-3 rounded-xl text-sm font-semibold flex items-center gap-2 transition shadow-lg shadow-brand-primary/20"
-        >
-          <Plus className="h-4 w-4" /> Create Challenge
-        </Link>
+        <Button asChild>
+          <Link href="/company/challenges/new">
+            <Plus className="h-4 w-4" /> Create Challenge
+          </Link>
+        </Button>
       </div>
 
-      {/* Analytics Cards Row */}
-      <div className="grid gap-6 grid-cols-2 lg:grid-cols-4">
-        {[
-          { label: 'Active Challenges', value: metrics.activeChallenges, max: metrics.totalChallenges, unit: 'posted', icon: Briefcase, color: 'text-brand-primary bg-brand-primary/10' },
-          { label: 'Total Submissions', value: metrics.totalSubmissions, max: null, unit: 'solutions', icon: Users, color: 'text-purple-400 bg-purple-400/10' },
-          { label: 'Shortlisted Projects', value: metrics.shortlistedSubmissions, max: null, unit: 'finalists', icon: CheckCircle, color: 'text-emerald-400 bg-emerald-400/10' },
-          { label: 'Total Views', value: metrics.totalViews, max: null, unit: 'clicks', icon: Eye, color: 'text-blue-400 bg-blue-400/10' }
-        ].map((card) => (
-          <div key={card.label} className="rounded-2xl border border-white/5 bg-white/5 p-6 backdrop-blur flex justify-between items-center">
-            <div>
-              <span className="text-xs text-white/50 block font-semibold uppercase tracking-wider mb-1">{card.label}</span>
-              <span className="text-2xl font-black text-white">
-                {card.value}
-                {card.max !== null && <span className="text-sm font-medium text-white/40">/{card.max}</span>}
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
+        {cards.map((card) => (
+          <div
+            key={card.label}
+            className="flex flex-col justify-between rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 p-5"
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                {card.label}
               </span>
-              <span className="text-[10px] text-white/40 block mt-1">{card.unit}</span>
+              <span className={`flex h-9 w-9 items-center justify-center rounded-xl ${card.color}`}>
+                <card.icon className="h-4 w-4" />
+              </span>
             </div>
-            <div className={`h-12 w-12 rounded-xl flex items-center justify-center ${card.color}`}>
-              <card.icon className="h-6 w-6" />
-            </div>
+            <div className="mt-3 text-3xl font-black text-slate-900 dark:text-white">{card.value}</div>
           </div>
         ))}
       </div>
 
-      {/* Middle Row (Analytics Rate & Trends) */}
-      <div className="grid gap-6 md:grid-cols-3">
-        <div className="rounded-2xl border border-white/5 bg-white/5 p-6 backdrop-blur flex flex-col justify-between h-[160px]">
-          <div>
-            <span className="text-xs text-white/50 block font-semibold uppercase tracking-wider mb-1">Conversion Rate</span>
-            <h3 className="text-3xl font-black text-white flex items-center gap-2">
-              {metrics.conversionRate}% <Percent className="h-6 w-6 text-brand-primary" />
-            </h3>
+      <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 p-6">
+        <h2 className="mb-4 text-lg font-bold text-slate-900 dark:text-white">Your Challenges</h2>
+        {recentChallenges.length === 0 ? (
+          <div className="py-12 text-center text-sm text-slate-500 dark:text-slate-400">
+            You have not posted any challenges yet. Create your first technical challenge to start receiving student submissions.
           </div>
-          <p className="text-[11px] text-white/45">
-            Ratio of challenge views turned into project submissions.
-          </p>
-        </div>
-
-        <div className="rounded-2xl border border-white/5 bg-white/5 p-6 backdrop-blur flex flex-col justify-between h-[160px]">
-          <div>
-            <span className="text-xs text-white/50 block font-semibold uppercase tracking-wider mb-1">Winners Selected</span>
-            <h3 className="text-3xl font-black text-emerald-400 flex items-center gap-2">
-              {metrics.winners} <CheckCircle className="h-6 w-6" />
-            </h3>
-          </div>
-          <p className="text-[11px] text-white/45">
-            Successful award designations completed.
-          </p>
-        </div>
-
-        <div className="rounded-2xl border border-white/5 bg-white/5 p-6 backdrop-blur flex flex-col justify-between h-[160px]">
-          <div>
-            <span className="text-xs text-white/50 block font-semibold uppercase tracking-wider mb-1">Challenge Drafts</span>
-            <h3 className="text-3xl font-black text-white/70">
-              {metrics.totalChallenges - metrics.activeChallenges}
-            </h3>
-          </div>
-          <p className="text-[11px] text-white/45">
-            Challenges currently saved in draft status awaiting launch.
-          </p>
-        </div>
-      </div>
-
-      {/* Challenges Management Table */}
-      <div className="rounded-2xl border border-white/5 bg-white/5 p-6 backdrop-blur space-y-4">
-        <div className="flex justify-between items-center">
-          <h2 className="text-xl font-bold tracking-tight text-white flex items-center gap-2">
-            <BarChart2 className="h-5 w-5 text-brand-primary" /> Posted Challenges
-          </h2>
-        </div>
-
-        <div className="overflow-x-auto w-full">
-          <table className="w-full text-left text-sm text-white/70">
-            <thead className="bg-white/5 text-xs text-white/50 uppercase tracking-wider">
-              <tr>
-                <th className="px-6 py-4 rounded-l-xl">Challenge</th>
-                <th className="px-6 py-4">Status</th>
-                <th className="px-6 py-4">Submissions</th>
-                <th className="px-6 py-4">Views</th>
-                <th className="px-6 py-4">Deadline</th>
-                <th className="px-6 py-4 rounded-r-xl text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-white/5">
-              {recentChallenges.map((challenge: any) => (
-                <tr key={challenge._id} className="hover:bg-white/5 transition-colors">
-                  <td className="px-6 py-4 font-bold text-white max-w-xs truncate">{challenge.title}</td>
-                  <td className="px-6 py-4">
-                    <span className={`px-2.5 py-0.5 rounded-full text-xs font-medium uppercase tracking-wider ${
-                      challenge.status === 'active'
-                        ? 'bg-emerald-400/10 text-emerald-400 border border-emerald-400/25'
-                        : challenge.status === 'draft'
-                        ? 'bg-amber-400/10 text-amber-400 border border-amber-400/25'
-                        : 'bg-white/10 text-white/60 border border-white/5'
-                    }`}>
-                      {challenge.status}
-                    </span>
-                  </td>
-                  <td className="px-6 py-4 font-semibold text-white">{challenge.submissions}</td>
-                  <td className="px-6 py-4 text-white/55">{challenge.views}</td>
-                  <td className="px-6 py-4 text-white/55">
-                    {new Date(challenge.deadline).toLocaleDateString()}
-                  </td>
-                  <td className="px-6 py-4 text-right">
-                    <Link
-                      href={`/challenges/${challenge._id}`}
-                      className="text-xs font-semibold text-brand-primary hover:text-brand-accent inline-flex items-center gap-1 hover:underline"
-                    >
-                      Track <ArrowRight className="h-3 w-3" />
-                    </Link>
-                  </td>
-                </tr>
-              ))}
-
-              {recentChallenges.length === 0 && (
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-slate-200 dark:border-white/10 text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">
                 <tr>
-                  <td colSpan={6} className="text-center py-10 text-white/30 text-xs">
-                    No challenges posted yet.
-                  </td>
+                  <th className="py-3 pr-4">Challenge</th>
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3">Submissions</th>
+                  <th className="px-4 py-3">Deadline</th>
+                  <th className="py-3 pl-4 text-right">Actions</th>
                 </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-white/5">
+                {recentChallenges.map((challenge: any) => (
+                  <tr key={challenge._id}>
+                    <td className="py-3.5 pr-4 font-semibold text-slate-900 dark:text-white">
+                      <Link href={`/challenges/${challenge.slug ?? challenge._id}`} className="hover:text-indigo-500 hover:underline">
+                        {challenge.title}
+                      </Link>
+                    </td>
+                    <td className="px-4 py-3.5">
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-xs font-semibold uppercase ${
+                          challenge.status === 'active'
+                            ? 'bg-emerald-500/10 text-emerald-500'
+                            : challenge.status === 'draft'
+                            ? 'bg-amber-500/10 text-amber-500'
+                            : 'bg-slate-500/15 text-slate-400'
+                        }`}
+                      >
+                        {challenge.status}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3.5 font-semibold">{challenge.submissions}</td>
+                    <td className="px-4 py-3.5 text-slate-500 dark:text-slate-400">
+                      {new Date(challenge.deadline).toLocaleDateString()}
+                    </td>
+                    <td className="py-3.5 pl-4">
+                      <div className="flex flex-wrap items-center justify-end gap-2">
+                        {challenge.status === 'draft' && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (window.confirm(`Publish "${challenge.title}" to open marketplace?`)) {
+                                statusMutation.mutate({ id: challenge._id, action: 'publish' });
+                              }
+                            }}
+                            className="rounded-lg bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-500 hover:bg-emerald-500/25"
+                          >
+                            Publish
+                          </button>
+                        )}
+                        {challenge.status === 'active' && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (window.confirm(`Close "${challenge.title}" for submissions and move to review?`)) {
+                                statusMutation.mutate({ id: challenge._id, action: 'close' });
+                              }
+                            }}
+                            className="rounded-lg bg-amber-500/15 px-3 py-1.5 text-xs font-semibold text-amber-500 hover:bg-amber-500/25"
+                          >
+                            Close
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setSelectedChallengeId(challenge._id)}
+                          className="rounded-lg bg-indigo-500/15 px-3 py-1.5 text-xs font-semibold text-indigo-500 hover:bg-indigo-500/25"
+                        >
+                          Review Submissions
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
+
+      {selectedChallengeId && (
+        <div className="space-y-4 rounded-2xl border border-indigo-500/30 bg-white dark:bg-slate-900/60 p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h3 className="text-lg font-bold text-slate-900 dark:text-white">Submissions & Reviewer Assignment</h3>
+            <button
+              type="button"
+              onClick={() => setSelectedChallengeId(null)}
+              className="text-xs font-semibold text-slate-500 hover:text-slate-900 dark:hover:text-white"
+            >
+              Close Panel
+            </button>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            <input
+              type="text"
+              value={reviewerEmailInput}
+              onChange={(e) => setReviewerEmailInput(e.target.value)}
+              placeholder="Assign reviewer emails (comma-separated)..."
+              className="flex-1 min-w-[240px] rounded-xl border border-slate-300 dark:border-white/10 bg-white dark:bg-slate-950 px-3 py-2 text-xs"
+            />
+            <Button
+              size="sm"
+              loading={assignReviewersMutation.isPending}
+              onClick={() => {
+                const emails = reviewerEmailInput.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+                if (emails.length === 0) {
+                  toast.error('Enter at least one reviewer email address.');
+                  return;
+                }
+                assignReviewersMutation.mutate({ id: selectedChallengeId, emails });
+              }}
+            >
+              Save Reviewers
+            </Button>
+          </div>
+
+          {loadingSubs ? (
+            <p className="py-6 text-center text-sm text-slate-500">Loading submissions...</p>
+          ) : challengeSubs.length === 0 ? (
+            <p className="py-6 text-center text-sm text-slate-500">No submissions received for this challenge yet.</p>
+          ) : (
+            <div className="space-y-2">
+              {challengeSubs.map((sub: any) => (
+                <div
+                  key={sub._id}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.03] p-4"
+                >
+                  <div>
+                    <div className="font-semibold text-slate-900 dark:text-white">{sub.title}</div>
+                    <div className="text-xs text-slate-500">
+                      By {sub.userId?.name ?? 'Student'} · Status: <strong className="uppercase">{sub.status}</strong> · Score: {sub.score ?? 0}/100
+                    </div>
+                  </div>
+                  <Button variant="outline" size="sm" asChild>
+                    <Link href={`/company/challenges/${selectedChallengeId}/submissions/${sub._id}`}>
+                      Evaluate <ExternalLink className="h-3.5 w-3.5" />
+                    </Link>
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

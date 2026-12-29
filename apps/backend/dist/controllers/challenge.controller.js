@@ -6,6 +6,8 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.assignReviewers = assignReviewers;
+exports.getAssignedReviewChallenges = getAssignedReviewChallenges;
 exports.createChallenge = createChallenge;
 exports.getChallenges = getChallenges;
 exports.getChallengeById = getChallengeById;
@@ -22,6 +24,7 @@ const zod_1 = require("zod");
 const Challenge_model_1 = require("../models/Challenge.model");
 const Submission_model_1 = require("../models/Submission.model");
 const Company_model_1 = require("../models/Company.model");
+const User_model_1 = require("../models/User.model");
 const redis_1 = require("../config/redis");
 const errorHandler_middleware_1 = require("../middleware/errorHandler.middleware");
 const challenge_validator_1 = require("../validators/challenge.validator");
@@ -72,10 +75,43 @@ async function assertChallengeOwnerOrAdmin(challengeId, req) {
         return challenge;
     }
     const company = await Company_model_1.Company.findOne({ userId: req.user.userId }).select('_id').lean();
-    if (!company || String(challenge.companyId) !== String(company._id)) {
+    const isOwner = Boolean(company && String(challenge.companyId) === String(company._id));
+    if (!isOwner) {
         throw (0, errorHandler_middleware_1.forbidden)('You do not have permission to manage this challenge');
     }
     return challenge;
+}
+async function assignReviewers(req, res) {
+    const challenge = await assertChallengeOwnerOrAdmin(req.params.id, req);
+    const { reviewerEmails } = challenge_validator_1.assignReviewersSchema.parse(req.body);
+    const users = reviewerEmails.length > 0
+        ? await User_model_1.User.find({ email: { $in: reviewerEmails }, isActive: true }).select('_id name email role').lean()
+        : [];
+    const foundEmails = new Set(users.map((u) => u.email.toLowerCase()));
+    const missing = reviewerEmails.filter((e) => !foundEmails.has(e));
+    if (missing.length > 0) {
+        throw (0, errorHandler_middleware_1.validationError)(`No active user account found for reviewer email(s): ${missing.join(', ')}`);
+    }
+    challenge.assignedReviewers = users.map((u) => String(u._id));
+    await challenge.save();
+    await invalidateChallengeCaches();
+    res.status(200).json({
+        success: true,
+        message: 'Assigned reviewers updated',
+        data: {
+            challengeId: String(challenge._id),
+            reviewers: users.map((u) => ({ id: String(u._id), name: u.name, email: u.email, role: u.role }))
+        }
+    });
+}
+async function getAssignedReviewChallenges(req, res) {
+    if (!req.user)
+        throw (0, errorHandler_middleware_1.unauthorized)('Authentication required');
+    const challenges = await Challenge_model_1.Challenge.find({ assignedReviewers: req.user.userId })
+        .populate('companyId', 'companyName logo slug')
+        .sort({ deadline: 1 })
+        .lean();
+    res.status(200).json({ success: true, message: 'Assigned challenges loaded', data: challenges });
 }
 async function buildChallengeFilter(query, isAdmin) {
     const filter = {};
@@ -90,7 +126,7 @@ async function buildChallengeFilter(query, isAdmin) {
         if (diffs.length > 0)
             filter.difficulty = { $in: diffs };
     }
-    // Only admins may list draft/cancelled challenges via public filter
+    // Default open marketplace to strictly active, non-expired challenges
     if (query.status === 'all') {
         if (!isAdmin) {
             filter.status = { $in: ['active', 'review', 'completed'] };
@@ -98,14 +134,16 @@ async function buildChallengeFilter(query, isAdmin) {
     }
     else if (query.status) {
         if (!isAdmin && (query.status === 'draft' || query.status === 'cancelled')) {
-            filter.status = { $in: ['active', 'review', 'completed'] };
+            filter.status = 'active';
+            filter.deadline = { $gt: new Date() };
         }
         else {
             filter.status = query.status;
         }
     }
     else if (!isAdmin) {
-        filter.status = { $in: ['active', 'review', 'completed'] };
+        filter.status = 'active';
+        filter.deadline = { $gt: new Date() };
     }
     if (query.deadlineBefore || query.deadlineAfter) {
         const deadlineFilter = {};
@@ -208,6 +246,10 @@ async function createChallenge(req, res) {
         description: payload.description,
         problemStatement: payload.problemStatement,
         expectedSolution: payload.expectedSolution ?? '',
+        expectedOutcome: payload.expectedOutcome ?? payload.expectedSolution ?? '',
+        eligibility: payload.eligibility ?? 'Open to students from any college or university.',
+        participationType: payload.participationType ?? 'both',
+        ...(payload.evaluationCriteria && payload.evaluationCriteria.length > 0 ? { evaluationCriteria: payload.evaluationCriteria } : {}),
         techStack: payload.techStack,
         category: payload.category,
         difficulty: payload.difficulty,
@@ -363,7 +405,23 @@ async function closeChallenge(req, res) {
     res.status(200).json({ success: true, message: 'Challenge closed', data: challenge.toObject() });
 }
 async function getChallengeSubmissions(req, res) {
-    const challenge = await assertChallengeOwnerOrAdmin(req.params.id, req);
+    if (!req.user)
+        throw (0, errorHandler_middleware_1.unauthorized)('Authentication required');
+    if (!mongoose_1.default.isValidObjectId(req.params.id))
+        throw (0, errorHandler_middleware_1.validationError)('Invalid challenge ID');
+    const challenge = await Challenge_model_1.Challenge.findById(req.params.id);
+    if (!challenge)
+        throw (0, errorHandler_middleware_1.notFound)('Challenge not found');
+    const isAdmin = req.user.role === 'admin';
+    const isAssignedReviewer = (challenge.assignedReviewers ?? []).some((id) => String(id) === req.user?.userId);
+    let isOwner = false;
+    if (!isAdmin && req.user.role === 'company') {
+        const company = await Company_model_1.Company.findOne({ userId: req.user.userId }).select('_id').lean();
+        isOwner = Boolean(company && String(challenge.companyId) === String(company._id));
+    }
+    if (!isAdmin && !isOwner && !isAssignedReviewer) {
+        throw (0, errorHandler_middleware_1.forbidden)('You do not have permission to view submissions for this challenge');
+    }
     const { page, limit, skip } = (0, security_utils_1.parsePagination)(req.query.page, req.query.limit, 20, 100);
     const [total, submissions] = await Promise.all([
         Submission_model_1.Submission.countDocuments({ challengeId: challenge._id }),

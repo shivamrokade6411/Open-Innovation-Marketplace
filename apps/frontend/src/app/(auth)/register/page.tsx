@@ -20,6 +20,10 @@ type FormState = {
   email: string;
   password: string;
   confirmPassword: string;
+  college: string;
+  degree: string;
+  branch: string;
+  graduationYear: string;
   companyName: string;
   industry: string;
   skills: string;
@@ -32,6 +36,10 @@ const defaultState: FormState = {
   email: '',
   password: '',
   confirmPassword: '',
+  college: '',
+  degree: '',
+  branch: '',
+  graduationYear: '',
   companyName: '',
   industry: '',
   skills: '',
@@ -78,6 +86,14 @@ export default function RegisterPage(): JSX.Element {
         return;
       }
 
+      if (values.role === 'innovator' && values.graduationYear.trim()) {
+        const yr = Number(values.graduationYear);
+        if (!Number.isInteger(yr) || yr < 1990 || yr > 2035) {
+          setError('Please enter a valid graduation year (1990–2035).');
+          return;
+        }
+      }
+
       setSubmitting(true);
       const payload: Record<string, unknown> = {
         name: values.name.trim(),
@@ -90,6 +106,10 @@ export default function RegisterPage(): JSX.Element {
         payload.companyName = values.companyName.trim();
         payload.industry = values.industry.trim() || undefined;
       } else {
+        payload.college = values.college.trim() || undefined;
+        payload.degree = values.degree.trim() || undefined;
+        payload.branch = values.branch.trim() || undefined;
+        payload.graduationYear = values.graduationYear.trim() ? Number(values.graduationYear) : undefined;
         payload.skills = values.skills
           .split(',')
           .map((s) => s.trim())
@@ -123,7 +143,7 @@ export default function RegisterPage(): JSX.Element {
     <main className="flex min-h-screen items-center justify-center px-4 py-16">
       <Card
         variant="glass"
-        className="w-full max-w-[560px] border border-slate-200 dark:border-[#1d2a40] bg-white/90 dark:bg-[#061827]/90 px-6 py-7 shadow-xl backdrop-blur-xl"
+        className="w-full max-w-[580px] border border-slate-200 dark:border-[#1d2a40] bg-white/90 dark:bg-[#061827]/90 px-6 py-7 shadow-xl backdrop-blur-xl"
       >
         <div className="mb-6">
           <div className="mb-2 flex items-center justify-between text-xs font-medium text-slate-600 dark:text-slate-300">
@@ -143,21 +163,21 @@ export default function RegisterPage(): JSX.Element {
             <div>
               <h1 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-white">Create your account</h1>
               <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
-                Choose how you want to participate in Open Innovation Marketplace.
+                Open to students from any college or university across India (personal emails like Gmail supported) and verified organizers.
               </p>
               <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
                 {(
                   [
                     {
                       role: 'innovator' as const,
-                      title: 'Innovator',
-                      desc: 'Browse challenges, build solutions, collaborate, and earn recognition.',
+                      title: 'Student / Innovator',
+                      desc: 'Browse real technical challenges, submit projects, and receive reviewer feedback.',
                       icon: Rocket
                     },
                     {
                       role: 'company' as const,
-                      title: 'Company',
-                      desc: 'Publish innovation challenges, review submissions, and shortlist talent.',
+                      title: 'Organizer / Company',
+                      desc: 'Publish technical challenges, assign reviewers, and evaluate submissions.',
                       icon: Building2
                     }
                   ] as const
@@ -188,17 +208,19 @@ export default function RegisterPage(): JSX.Element {
                 <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">Full name</label>
                 <input
                   className="w-full rounded-xl border border-slate-300 dark:border-[#1a2c45] bg-white dark:bg-[#0b1d2d] px-4 py-3 text-slate-900 dark:text-white outline-none focus:border-indigo-500"
-                  placeholder="Alex Rivera"
+                  placeholder="Aarav Sharma"
                   value={values.name}
                   onChange={(e) => setValues((cur) => ({ ...cur, name: e.target.value }))}
                 />
               </div>
               <div>
-                <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">Email</label>
+                <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">
+                  Email (personal Gmail or college email)
+                </label>
                 <input
                   type="email"
                   className="w-full rounded-xl border border-slate-300 dark:border-[#1a2c45] bg-white dark:bg-[#0b1d2d] px-4 py-3 text-slate-900 dark:text-white outline-none focus:border-indigo-500"
-                  placeholder="alex@example.com"
+                  placeholder="you@gmail.com"
                   value={values.email}
                   onChange={(e) => setValues((cur) => ({ ...cur, email: e.target.value }))}
                 />
@@ -231,52 +253,97 @@ export default function RegisterPage(): JSX.Element {
           {step === 2 && (
             <div className="space-y-4">
               <h2 className="text-2xl font-bold text-slate-900 dark:text-white">
-                {values.role === 'company' ? 'Organization details' : 'Your innovator profile'}
+                {values.role === 'company' ? 'Organization details' : 'Your student profile'}
               </h2>
               {values.role === 'company' ? (
                 <>
                   <div>
                     <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">
-                      Company name *
+                      Organization / Company name *
                     </label>
                     <input
                       className="w-full rounded-xl border border-slate-300 dark:border-[#1a2c45] bg-white dark:bg-[#0b1d2d] px-4 py-3 text-slate-900 dark:text-white outline-none focus:border-indigo-500"
-                      placeholder="Acme Technologies"
+                      placeholder="Organization name"
                       value={values.companyName}
                       onChange={(e) => setValues((cur) => ({ ...cur, companyName: e.target.value }))}
                     />
                   </div>
                   <div>
-                    <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">Industry</label>
+                    <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">Industry / Domain</label>
                     <input
                       className="w-full rounded-xl border border-slate-300 dark:border-[#1a2c45] bg-white dark:bg-[#0b1d2d] px-4 py-3 text-slate-900 dark:text-white outline-none focus:border-indigo-500"
-                      placeholder="FinTech, CleanTech, AI, Healthcare..."
+                      placeholder="Full-Stack, AI/ML, Cybersecurity, Education..."
                       value={values.industry}
                       onChange={(e) => setValues((cur) => ({ ...cur, industry: e.target.value }))}
                     />
                   </div>
                 </>
               ) : (
-                <div>
-                  <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">
-                    Skills (comma-separated)
-                  </label>
-                  <input
-                    className="w-full rounded-xl border border-slate-300 dark:border-[#1a2c45] bg-white dark:bg-[#0b1d2d] px-4 py-3 text-slate-900 dark:text-white outline-none focus:border-indigo-500"
-                    placeholder="TypeScript, React, Node.js, Python, ML"
-                    value={values.skills}
-                    onChange={(e) => setValues((cur) => ({ ...cur, skills: e.target.value }))}
-                  />
-                </div>
+                <>
+                  <div>
+                    <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">
+                      College / University
+                    </label>
+                    <input
+                      className="w-full rounded-xl border border-slate-300 dark:border-[#1a2c45] bg-white dark:bg-[#0b1d2d] px-4 py-3 text-slate-900 dark:text-white outline-none focus:border-indigo-500"
+                      placeholder="Any college or university"
+                      value={values.college}
+                      onChange={(e) => setValues((cur) => ({ ...cur, college: e.target.value }))}
+                    />
+                  </div>
+                  <div className="grid gap-4 sm:grid-cols-3">
+                    <div>
+                      <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">Degree</label>
+                      <input
+                        className="w-full rounded-xl border border-slate-300 dark:border-[#1a2c45] bg-white dark:bg-[#0b1d2d] px-4 py-3 text-slate-900 dark:text-white outline-none focus:border-indigo-500"
+                        placeholder="B.Tech, BCA, M.Tech..."
+                        value={values.degree}
+                        onChange={(e) => setValues((cur) => ({ ...cur, degree: e.target.value }))}
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">Branch</label>
+                      <input
+                        className="w-full rounded-xl border border-slate-300 dark:border-[#1a2c45] bg-white dark:bg-[#0b1d2d] px-4 py-3 text-slate-900 dark:text-white outline-none focus:border-indigo-500"
+                        placeholder="CSE, IT, ECE..."
+                        value={values.branch}
+                        onChange={(e) => setValues((cur) => ({ ...cur, branch: e.target.value }))}
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">Grad. Year</label>
+                      <input
+                        type="number"
+                        min={1990}
+                        max={2035}
+                        className="w-full rounded-xl border border-slate-300 dark:border-[#1a2c45] bg-white dark:bg-[#0b1d2d] px-4 py-3 text-slate-900 dark:text-white outline-none focus:border-indigo-500"
+                        placeholder="2027"
+                        value={values.graduationYear}
+                        onChange={(e) => setValues((cur) => ({ ...cur, graduationYear: e.target.value }))}
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">
+                      Technical Skills (comma-separated)
+                    </label>
+                    <input
+                      className="w-full rounded-xl border border-slate-300 dark:border-[#1a2c45] bg-white dark:bg-[#0b1d2d] px-4 py-3 text-slate-900 dark:text-white outline-none focus:border-indigo-500"
+                      placeholder="TypeScript, React, Node.js, Python, ML"
+                      value={values.skills}
+                      onChange={(e) => setValues((cur) => ({ ...cur, skills: e.target.value }))}
+                    />
+                  </div>
+                </>
               )}
               <div>
                 <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">Bio / Overview</label>
                 <textarea
-                  className="min-h-28 w-full rounded-xl border border-slate-300 dark:border-[#1a2c45] bg-white dark:bg-[#0b1d2d] px-4 py-3 text-slate-900 dark:text-white outline-none focus:border-indigo-500"
+                  className="min-h-24 w-full rounded-xl border border-slate-300 dark:border-[#1a2c45] bg-white dark:bg-[#0b1d2d] px-4 py-3 text-slate-900 dark:text-white outline-none focus:border-indigo-500"
                   placeholder={
                     values.role === 'company'
-                      ? 'Briefly describe your organization and innovation goals...'
-                      : 'Tell companies what you enjoy building...'
+                      ? 'Briefly describe your organization and challenge goals...'
+                      : 'Tell organizers what you enjoy building...'
                   }
                   value={values.bio}
                   onChange={(e) => setValues((cur) => ({ ...cur, bio: e.target.value }))}

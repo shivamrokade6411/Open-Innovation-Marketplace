@@ -85,20 +85,43 @@ export default function ParticipantDashboard(): JSX.Element {
             Welcome back, <span className="bg-gradient-to-r from-brand-primary to-purple-400 bg-clip-text text-transparent">{user?.name || authUser?.name}</span>
           </h1>
           <p className="text-white/60 text-base leading-relaxed">
-            Ready to solve today's challenge? You currently rank{' '}
-            <strong className="text-white">#{user?.rank}</strong> on the global leaderboard with{' '}
-            <strong className="text-brand-primary">{user?.innovationScore} pts</strong>.
+            {user?.rank ? (
+              <>
+                You currently rank <strong className="text-white">#{user.rank}</strong> on the leaderboard with{' '}
+                <strong className="text-brand-primary">{user?.innovationScore ?? 0} pts</strong>.
+              </>
+            ) : (
+              <>
+                Your standing is <strong className="text-white">Unranked</strong> — submit a project and get evaluated by reviewers to earn points and a ranking.
+              </>
+            )}
           </p>
+          {typeof user?.profileCompletion === 'number' && user.profileCompletion < 100 && (
+            <div className="pt-2 max-w-md space-y-1.5">
+              <div className="flex items-center justify-between text-xs text-white/70">
+                <span>Profile Completion: <strong className="text-white">{user.profileCompletion}%</strong></span>
+                <Link href="/dashboard/edit-profile" className="text-indigo-300 hover:underline">
+                  Complete Profile
+                </Link>
+              </div>
+              <div className="h-2 rounded-full bg-white/10">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-cyan-400 transition-all"
+                  style={{ width: `${user.profileCompletion}%` }}
+                />
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
       {/* Overview stats badges */}
       <div className="grid gap-6 grid-cols-2 lg:grid-cols-4">
         {[
-          { label: 'Active Submissions', value: submissions.length, icon: Sparkles, color: 'text-brand-primary bg-brand-primary/10' },
+          { label: 'Total Submissions', value: submissions.length, icon: Sparkles, color: 'text-brand-primary bg-brand-primary/10' },
           { label: 'Saved Challenges', value: savedChallenges.length, icon: Bookmark, color: 'text-purple-400 bg-purple-400/10' },
-          { label: 'Achievements Unlocked', value: achievements.length, icon: Award, color: 'text-amber-400 bg-amber-400/10' },
-          { label: 'Global Standing', value: `#${user?.rank}`, icon: Trophy, color: 'text-emerald-400 bg-emerald-400/10' }
+          { label: 'Profile Complete', value: `${user?.profileCompletion ?? 0}%`, icon: Award, color: 'text-amber-400 bg-amber-400/10' },
+          { label: 'Leaderboard Rank', value: user?.rank ? `#${user.rank}` : 'Unranked', icon: Trophy, color: 'text-emerald-400 bg-emerald-400/10' }
         ].map((stat) => (
           <div key={stat.label} className="rounded-2xl border border-white/5 bg-white/5 p-6 backdrop-blur flex justify-between items-center">
             <div>
@@ -136,13 +159,24 @@ export default function ParticipantDashboard(): JSX.Element {
                       Last update: {new Date(sub.updatedAt).toLocaleDateString()}
                     </span>
                   </div>
-                  <div className="flex items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="bg-white/10 text-white/80 border border-white/10 rounded-lg px-2.5 py-1 text-xs capitalize">
                       {sub.status}
                     </span>
+                    {sub.score > 0 && (
+                      <span className="bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 rounded-lg px-2.5 py-1 text-xs font-bold">
+                        {sub.score}/100
+                      </span>
+                    )}
+                    <Link
+                      href={`/submissions/${sub._id}`}
+                      className="rounded-xl bg-white/10 hover:bg-white/20 px-3 py-2 text-xs font-semibold transition text-white"
+                    >
+                      Results
+                    </Link>
                     <Link
                       href={`/workspace/${sub._id}`}
-                      className="rounded-xl bg-brand-primary hover:bg-brand-primary/95 px-4 py-2 text-xs font-semibold flex items-center gap-1.5 transition text-white"
+                      className="rounded-xl bg-brand-primary hover:bg-brand-primary/95 px-3 py-2 text-xs font-semibold flex items-center gap-1 transition text-white"
                     >
                       Workspace <ArrowRight className="h-3 w-3" />
                     </Link>

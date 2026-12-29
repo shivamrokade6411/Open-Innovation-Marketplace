@@ -216,20 +216,16 @@ export default function LeaderboardPage(): JSX.Element {
                           </span>
                           <span className="text-base font-black text-white">
                             {category === 'teams'
-                              ? user.score
-                                ? Math.round(user.score / 15)
-                                : 0
+                              ? ((user as any).memberCount ?? 0)
                               : user.innovationScore || 0}
                           </span>
                         </div>
                         <div>
                           <span className="block text-[10px] text-slate-500 uppercase tracking-wider font-bold">
-                            {category === 'earnings' ? 'Earnings' : 'Wins'}
+                            Wins
                           </span>
                           <span className="text-base font-black text-emerald-400">
-                            {category === 'earnings'
-                              ? `$${(user.wins * 1000).toLocaleString()}`
-                              : user.wins}
+                            {user.wins ?? 0}
                           </span>
                         </div>
                       </div>
@@ -299,7 +295,7 @@ export default function LeaderboardPage(): JSX.Element {
                           </td>
                           <td className="p-5 text-xs">
                             {category === 'teams' ? (
-                              <span className="font-semibold">{entry.score ? Math.round(entry.score / 15) : 0} members</span>
+                              <span className="font-semibold">{(entry as any).memberCount ?? 0} members</span>
                             ) : (
                               <div className="flex flex-wrap gap-1">
                                 {entry.skills?.slice(0, 3).map((skill) => (
@@ -323,7 +319,7 @@ export default function LeaderboardPage(): JSX.Element {
                           </td>
                           <td className="p-5 text-right font-black">
                             {category === 'earnings' ? (
-                              <span className="text-emerald-400">${(entry.wins * 1000).toLocaleString()}</span>
+                              <span className="text-emerald-400">{entry.wins ?? 0} wins</span>
                             ) : (
                               entry.innovationScore || entry.score
                             )}

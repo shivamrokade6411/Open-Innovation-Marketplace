@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { Award, Code2, ExternalLink, Globe, Loader2, MapPin, Pencil, Trophy } from 'lucide-react';
+import { Award, Code2, ExternalLink, Globe, GraduationCap, Loader2, MapPin, Pencil, Trophy } from 'lucide-react';
 import { useSelector } from 'react-redux';
 import { api } from '../../../../services/api';
 import { selectCurrentUser } from '../../../../store/authSlice';
@@ -80,6 +80,17 @@ export default function PublicProfilePage(): JSX.Element {
               </div>
               {user.companyName && (
                 <p className="mt-1 text-sm font-medium text-indigo-600 dark:text-indigo-400">{user.companyName}</p>
+              )}
+              {(user.college || user.degree || user.branch || user.graduationYear) && (
+                <p className="mt-1.5 inline-flex flex-wrap items-center gap-1.5 text-sm text-slate-600 dark:text-slate-300">
+                  <GraduationCap className="h-4 w-4 text-indigo-500" />
+                  <span>
+                    {[user.degree, user.branch, user.graduationYear ? `Class of ${user.graduationYear}` : '']
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </span>
+                  {user.college && <span className="font-medium text-slate-800 dark:text-slate-100">{user.degree || user.branch ? `— ${user.college}` : user.college}</span>}
+                </p>
               )}
               {user.location && (
                 <p className="mt-1 inline-flex items-center gap-1 text-sm text-slate-500 dark:text-slate-400">

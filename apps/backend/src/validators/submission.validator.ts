@@ -29,6 +29,8 @@ export const submissionSchema = z.object({
   challengeId: z.string().trim().min(1, 'Challenge ID is required'),
   title: z.string().trim().min(3, 'Title must be at least 3 characters').max(200),
   description: z.string().trim().min(20, 'Description must be at least 20 characters').max(10000),
+  problemUnderstanding: z.string().trim().max(5000).optional().default(''),
+  proposedSolution: z.string().trim().max(5000).optional().default(''),
   solutionUrl: safeUrl,
   githubUrl: safeUrl,
   videoUrl: safeUrl,

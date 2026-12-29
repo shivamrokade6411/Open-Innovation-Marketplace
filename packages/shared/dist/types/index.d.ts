@@ -61,6 +61,11 @@ export interface IInnovatorProfile {
     _id: string;
     userId: string;
     bio?: string;
+    location?: string;
+    college?: string;
+    degree?: string;
+    branch?: string;
+    graduationYear?: number;
     skills: string[];
     portfolioLinks: string[];
     totalWins: number;
@@ -120,6 +125,15 @@ export interface IChallenge {
     maxTeamSize?: number;
     industry?: string;
     expectedSolution?: string;
+    expectedOutcome?: string;
+    eligibility?: string;
+    participationType?: 'individual' | 'team' | 'both';
+    evaluationCriteria?: Array<{
+        name: string;
+        weight: number;
+        description?: string;
+    }>;
+    assignedReviewers?: string[];
     aiSummary?: string;
     createdAt: Date;
     updatedAt: Date;
@@ -142,6 +156,8 @@ export interface ISubmission {
     userId: string;
     title: string;
     description: string;
+    problemUnderstanding?: string;
+    proposedSolution?: string;
     solutionUrl?: string;
     githubUrl?: string;
     videoUrl?: string;

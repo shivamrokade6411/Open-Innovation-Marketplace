@@ -32,14 +32,15 @@ export default function NewChallengeWizard(): JSX.Element {
 
   // Form Fields State
   const [title, setTitle] = useState('');
-  const [category, setCategory] = useState('web');
+  const [category, setCategory] = useState('fullstack');
   const [difficulty, setDifficulty] = useState('medium');
   const [maxTeamSize, setMaxTeamSize] = useState(5);
-  const [industry, setIndustry] = useState('AI');
+  const [participationType, setParticipationType] = useState<'individual' | 'team' | 'both'>('both');
+  const [industry, setIndustry] = useState('Software');
   const [description, setDescription] = useState('');
   const [problemStatement, setProblemStatement] = useState('');
   const [expectedSolution, setExpectedSolution] = useState('');
-  const [eligibility, setEligibility] = useState('');
+  const [eligibility, setEligibility] = useState('Open to students from any college or university.');
   const [startDate, setStartDate] = useState('');
   const [deadline, setDeadline] = useState('');
   const [prizeFirst, setPrizeFirst] = useState(0);
@@ -59,6 +60,9 @@ export default function NewChallengeWizard(): JSX.Element {
         description,
         problemStatement,
         expectedSolution,
+        expectedOutcome: expectedSolution,
+        eligibility: eligibility.trim() || 'Open to students from any college or university.',
+        participationType,
         techStack,
         category,
         difficulty,
@@ -216,12 +220,26 @@ export default function NewChallengeWizard(): JSX.Element {
                     onChange={(e) => setCategory(e.target.value)}
                     className="w-full rounded-xl bg-slate-900 border border-white/10 px-4 py-3 text-sm focus:outline-none focus:border-brand-primary text-white"
                   >
-                    <option value="ai">AI / ML</option>
-                    <option value="web">Web Development</option>
-                    <option value="mobile">Mobile Apps</option>
-                    <option value="blockchain">Blockchain & Crypto</option>
-                    <option value="cloud">Cloud Computing</option>
-                    <option value="design">UI/UX Design</option>
+                    <option value="fullstack">Full-Stack Development</option>
+                    <option value="ai-ml">Artificial Intelligence / Machine Learning</option>
+                    <option value="cybersecurity">Cybersecurity</option>
+                    <option value="data-science">Data Science</option>
+                    <option value="cloud-devops">Cloud / DevOps</option>
+                    <option value="mobile">Mobile Development</option>
+                    <option value="iot-embedded">IoT / Embedded Systems</option>
+                    <option value="other">Other</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="text-xs text-white/50 block mb-2 font-semibold">Participation Mode</label>
+                  <select
+                    value={participationType}
+                    onChange={(e) => setParticipationType(e.target.value as 'individual' | 'team' | 'both')}
+                    className="w-full rounded-xl bg-slate-900 border border-white/10 px-4 py-3 text-sm focus:outline-none focus:border-brand-primary text-white"
+                  >
+                    <option value="both">Individual or Team</option>
+                    <option value="individual">Individual Only</option>
+                    <option value="team">Team Only</option>
                   </select>
                 </div>
                 <div>

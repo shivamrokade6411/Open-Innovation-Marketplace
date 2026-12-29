@@ -1,5 +1,6 @@
 /*
- * Purpose: Submission review, status audit trail, and sustainability evaluation controller.
+ * Purpose: Submission review, Phase 1 rubric (20/25/20/15/20), evaluation history,
+ * assigned reviewer authorization, and status audit trail controller.
  */
 
 import mongoose from 'mongoose';
@@ -17,6 +18,27 @@ import { AppError, forbidden, notFound, unauthorized, validationError } from '..
 import { sustainabilityScore } from '../lib/ai/sustainabilityScore';
 import { isOpenAIConfigured } from '../config/openai';
 
+/**
+ * Calculate the official Phase 1 weighted score (0-100).
+ * Weights: Problem Understanding 20%, Technical Implementation 25%,
+ * Innovation 20%, Usability & Testing 15%, Documentation & Demo 20%.
+ */
+export function calculateRubricScore(scores: {
+  problemUnderstanding: number;
+  technical: number;
+  innovation: number;
+  usabilityTesting: number;
+  documentationDemo: number;
+}): number {
+  const raw =
+    scores.problemUnderstanding * 0.2 +
+    scores.technical * 0.25 +
+    scores.innovation * 0.2 +
+    scores.usabilityTesting * 0.15 +
+    scores.documentationDemo * 0.2;
+  return Math.round(raw * 10) / 10;
+}
+
 async function assertSubmissionAccess(submissionId: string, req: Request, mode: 'read' | 'review') {
   if (!req.user) throw unauthorized('Authentication required');
   if (!mongoose.isValidObjectId(submissionId)) throw validationError('Invalid submission ID');
@@ -26,19 +48,23 @@ async function assertSubmissionAccess(submissionId: string, req: Request, mode: 
 
   if (req.user.role === 'admin') return submission;
 
-  const challenge = await Challenge.findById(submission.challengeId).select('companyId').lean();
+  const challenge = await Challenge.findById(submission.challengeId).select('companyId assignedReviewers').lean() as any;
   const company = req.user.role === 'company' ? await Company.findOne({ userId: req.user.userId }).select('_id').lean() : null;
   const isChallengeOwner = Boolean(challenge && company && String(challenge.companyId) === String(company._id));
+  const isAssignedReviewer = Boolean(
+    Array.isArray(challenge?.assignedReviewers) &&
+      challenge.assignedReviewers.some((id: any) => String(id) === req.user?.userId)
+  );
 
   if (mode === 'review') {
-    if (!isChallengeOwner) {
-      throw forbidden('You can only review submissions belonging to your own challenges');
+    if (!isChallengeOwner && !isAssignedReviewer) {
+      throw forbidden('Only the challenge organizer, an assigned reviewer, or an admin can evaluate this submission');
     }
     return submission;
   }
 
   const isSubmitter = String(submission.userId) === req.user.userId;
-  if (!isSubmitter && !isChallengeOwner) {
+  if (!isSubmitter && !isChallengeOwner && !isAssignedReviewer) {
     throw forbidden('You do not have permission to access this submission');
   }
   return submission;
@@ -51,41 +77,99 @@ function isValidScore(val: unknown): val is number {
 
 export async function submitReview(req: Request, res: Response): Promise<void> {
   const { submissionId } = req.params;
-  await assertSubmissionAccess(submissionId, req, 'review');
+  const submission = await assertSubmissionAccess(submissionId, req, 'review');
 
-  const { scoreInnovation, scoreTechnical, scoreImpact, scoreFeasibility, scorePresentation, comments } = req.body ?? {};
-  const scores = [scoreInnovation, scoreTechnical, scoreImpact, scoreFeasibility, scorePresentation];
+  const body = req.body ?? {};
+  // Support Phase 1 rubric keys (and fallback aliases for older clients)
+  const scoreProblemUnderstanding = body.scoreProblemUnderstanding ?? body.scoreImpact;
+  const scoreTechnical = body.scoreTechnical;
+  const scoreInnovation = body.scoreInnovation;
+  const scoreUsabilityTesting = body.scoreUsabilityTesting ?? body.scoreFeasibility;
+  const scoreDocumentationDemo = body.scoreDocumentationDemo ?? body.scorePresentation;
+  const comments = typeof body.comments === 'string' ? body.comments.trim().slice(0, 5000) : '';
+
+  const scores = [
+    scoreProblemUnderstanding,
+    scoreTechnical,
+    scoreInnovation,
+    scoreUsabilityTesting,
+    scoreDocumentationDemo
+  ];
   if (scores.some((s) => s === undefined || !isValidScore(s))) {
-    throw validationError('All rubric scores are required and must be numbers between 0 and 100');
+    throw validationError('All 5 rubric scores are required and must be numbers between 0 and 100');
   }
 
-  const weightedScore =
-    Number(scoreInnovation) * 0.25 +
-    Number(scoreTechnical) * 0.25 +
-    Number(scoreImpact) * 0.25 +
-    Number(scoreFeasibility) * 0.15 +
-    Number(scorePresentation) * 0.1;
+  const weightedScore = calculateRubricScore({
+    problemUnderstanding: Number(scoreProblemUnderstanding),
+    technical: Number(scoreTechnical),
+    innovation: Number(scoreInnovation),
+    usabilityTesting: Number(scoreUsabilityTesting),
+    documentationDemo: Number(scoreDocumentationDemo)
+  });
 
-  const review = await SubmissionReview.findOneAndUpdate(
-    { submissionId, judgeId: req.user!.userId },
-    {
-      scoreInnovation: Number(scoreInnovation),
+  // Preserve immutable evaluation history when re-evaluating
+  let review = await SubmissionReview.findOne({ submissionId, judgeId: req.user!.userId });
+  if (review) {
+    review.history = [
+      ...(Array.isArray(review.history) ? review.history : []),
+      {
+        scoreProblemUnderstanding: review.scoreProblemUnderstanding ?? review.scoreImpact ?? 0,
+        scoreTechnical: review.scoreTechnical,
+        scoreInnovation: review.scoreInnovation,
+        scoreUsabilityTesting: review.scoreUsabilityTesting ?? review.scoreFeasibility ?? 0,
+        scoreDocumentationDemo: review.scoreDocumentationDemo ?? review.scorePresentation ?? 0,
+        weightedScore: review.weightedScore,
+        comments: review.comments ?? '',
+        evaluatedAt: review.updatedAt ?? new Date()
+      }
+    ];
+    review.scoreProblemUnderstanding = Number(scoreProblemUnderstanding);
+    review.scoreTechnical = Number(scoreTechnical);
+    review.scoreInnovation = Number(scoreInnovation);
+    review.scoreUsabilityTesting = Number(scoreUsabilityTesting);
+    review.scoreDocumentationDemo = Number(scoreDocumentationDemo);
+    review.weightedScore = weightedScore;
+    review.comments = comments;
+    await review.save();
+  } else {
+    review = await SubmissionReview.create({
+      submissionId,
+      judgeId: req.user!.userId,
+      scoreProblemUnderstanding: Number(scoreProblemUnderstanding),
       scoreTechnical: Number(scoreTechnical),
-      scoreImpact: Number(scoreImpact),
-      scoreFeasibility: Number(scoreFeasibility),
-      scorePresentation: Number(scorePresentation),
-      weightedScore: Math.round(weightedScore * 10) / 10,
-      comments: typeof comments === 'string' ? comments.trim().slice(0, 5000) : ''
-    },
-    { new: true, upsert: true }
-  );
+      scoreInnovation: Number(scoreInnovation),
+      scoreUsabilityTesting: Number(scoreUsabilityTesting),
+      scoreDocumentationDemo: Number(scoreDocumentationDemo),
+      weightedScore,
+      comments,
+      history: []
+    });
+  }
 
   const agg = await SubmissionReview.aggregate([
     { $match: { submissionId: new mongoose.Types.ObjectId(submissionId) } },
     { $group: { _id: '$submissionId', avgScore: { $avg: '$weightedScore' } } }
   ]);
-  const avgScore = agg[0]?.avgScore ?? weightedScore;
-  await Submission.findByIdAndUpdate(submissionId, { score: Math.round(avgScore * 10) / 10 });
+  const avgScore = Math.round((agg[0]?.avgScore ?? weightedScore) * 10) / 10;
+
+  await Promise.all([
+    Submission.findByIdAndUpdate(submissionId, {
+      score: avgScore,
+      ...(submission.status === 'submitted' ? { status: 'underReview' } : {})
+    }),
+    SubmissionAuditLog.create({
+      submissionId,
+      userId: req.user!.userId,
+      action: 'evaluated',
+      notes: `Rubric score ${weightedScore}/100 saved${comments ? `: ${comments.slice(0, 200)}` : ''}`
+    })
+  ]);
+
+  await createNotification(String(submission.userId), 'submission', {
+    title: 'Submission evaluated',
+    body: `Your submission "${submission.title}" received a reviewer evaluation (${weightedScore}/100).`,
+    data: { submissionId: String(submission._id) }
+  }).catch(() => undefined);
 
   res.status(200).json({ success: true, message: 'Submission evaluated successfully', data: review });
 }
@@ -147,7 +231,7 @@ export async function getReviewsForSubmission(req: Request, res: Response): Prom
   await assertSubmissionAccess(submissionId, req, 'read');
 
   const reviews = await SubmissionReview.find({ submissionId })
-    .populate('judgeId', 'name avatar')
+    .populate('judgeId', 'name avatar role')
     .sort({ updatedAt: -1 })
     .lean();
 

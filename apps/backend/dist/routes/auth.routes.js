@@ -18,6 +18,7 @@ exports.authRouter.post('/refresh-token', rateLimiter_middleware_1.refreshRateLi
 exports.authRouter.post('/forgot-password', rateLimiter_middleware_1.authRateLimiter, (0, validate_middleware_1.validateBody)(auth_validator_1.forgotPasswordSchema), auth_controller_1.forgotPassword);
 exports.authRouter.post('/reset-password', rateLimiter_middleware_1.authRateLimiter, (0, validate_middleware_1.validateBody)(auth_validator_1.resetPasswordSchema), auth_controller_1.resetPassword);
 exports.authRouter.post('/change-password', auth_middleware_1.authenticateJWT, rateLimiter_middleware_1.authRateLimiter, (0, validate_middleware_1.validateBody)(auth_validator_1.changePasswordSchema), auth_controller_1.changePassword);
+exports.authRouter.post('/resend-verification', rateLimiter_middleware_1.authRateLimiter, (0, validate_middleware_1.validateBody)(auth_validator_1.forgotPasswordSchema), auth_controller_1.resendVerification);
 exports.authRouter.get('/verify-email/:token', rateLimiter_middleware_1.authRateLimiter, auth_controller_1.verifyEmail);
 exports.authRouter.get('/me', auth_middleware_1.authenticateJWT, auth_controller_1.getMe);
 exports.authRouter.get('/socket-token', auth_middleware_1.authenticateJWT, auth_controller_1.getSocketToken);

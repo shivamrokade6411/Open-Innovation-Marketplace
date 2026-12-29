@@ -15,7 +15,8 @@ const protectedPrefixes = [
   '/certificates',
   '/settings',
   '/workspace',
-  '/tracker'
+  '/tracker',
+  '/submissions'
 ];
 
 function isProtectedPath(pathname: string): boolean {
@@ -70,6 +71,7 @@ export const config = {
     '/settings/:path*',
     '/workspace/:path*',
     '/tracker/:path*',
+    '/submissions/:path*',
     '/challenges/:slug/submit',
     '/challenges/:slug/sustainability',
     '/login',

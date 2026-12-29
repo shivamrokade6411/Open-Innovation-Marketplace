@@ -20,14 +20,29 @@ import {
 } from '../src/utils/jwt.utils';
 
 describe('Auth Validators & Privilege Escalation Prevention', () => {
-  it('allows public registration as innovator', () => {
+  it('allows public registration as innovator with personal Gmail and academic fields', () => {
     const parsed = registerSchema.safeParse({
       name: 'Ada Lovelace',
-      email: 'ada@example.com',
+      email: 'ada.lovelace@gmail.com',
       password: 'StrongPassword123!',
-      role: 'innovator'
+      role: 'innovator',
+      college: 'National Institute of Technology',
+      degree: 'B.Tech',
+      branch: 'CSE',
+      graduationYear: 2027,
+      skills: ['TypeScript', 'Node.js']
     });
     assert.equal(parsed.success, true);
+    if (parsed.success) {
+      assert.equal(parsed.data.college, 'National Institute of Technology');
+      assert.equal(parsed.data.graduationYear, 2027);
+    }
+  });
+
+  it('rejects out-of-range graduation year in student profile updates', () => {
+    assert.equal(updateProfileSchema.safeParse({ graduationYear: 1950 }).success, false);
+    assert.equal(updateProfileSchema.safeParse({ graduationYear: 2099 }).success, false);
+    assert.equal(updateProfileSchema.safeParse({ graduationYear: 2027, college: 'Any College India' }).success, true);
   });
 
   it('allows public registration as company', () => {

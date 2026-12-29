@@ -30,6 +30,11 @@ const aiProcessingQueue_1 = require("../jobs/aiProcessingQueue");
 const errorHandler_middleware_1 = require("../middleware/errorHandler.middleware");
 const submission_validator_1 = require("../validators/submission.validator");
 const security_utils_1 = require("../utils/security.utils");
+function assertFileSignature(file) {
+    if (!(0, security_utils_1.hasValidFileSignature)(file.buffer, file.mimetype)) {
+        throw (0, errorHandler_middleware_1.validationError)(`File "${file.originalname}" contents do not match declared type ${file.mimetype}`);
+    }
+}
 function makeSafeUploadId(userId, originalName) {
     const base = path_1.default
         .basename(originalName, path_1.default.extname(originalName))
@@ -92,6 +97,14 @@ async function createSubmission(req, res) {
         image = files.find((f) => f.mimetype.startsWith('image/'));
         code = files.find((f) => f.originalname.toLowerCase().endsWith('.zip'));
     }
+    if (pdf)
+        assertFileSignature(pdf);
+    if (video)
+        assertFileSignature(video);
+    if (image)
+        assertFileSignature(image);
+    if (code)
+        assertFileSignature(code);
     const pdfUrl = pdf ? await (0, cloudinary_service_1.uploadPDF)(pdf.buffer, makeSafeUploadId(req.user.userId, pdf.originalname)) : undefined;
     const videoUrl = video ? await (0, cloudinary_service_1.uploadVideo)(video.buffer, makeSafeUploadId(req.user.userId, video.originalname)) : undefined;
     const imageUrl = image ? await (0, cloudinary_service_1.uploadImage)(image.buffer, makeSafeUploadId(req.user.userId, image.originalname)) : undefined;
@@ -107,6 +120,8 @@ async function createSubmission(req, res) {
         userId: req.user.userId,
         title: payload.title,
         description: payload.description,
+        problemUnderstanding: payload.problemUnderstanding || '',
+        proposedSolution: payload.proposedSolution || '',
         solutionUrl: payload.solutionUrl || undefined,
         githubUrl: payload.githubUrl || undefined,
         sandboxUrl: payload.sandboxUrl || undefined,
@@ -154,7 +169,7 @@ async function getSubmissionById(req, res) {
     if (!mongoose_1.default.isValidObjectId(req.params.id))
         throw (0, errorHandler_middleware_1.validationError)('Invalid submission ID');
     const submission = await Submission_model_1.Submission.findById(req.params.id)
-        .populate('challengeId', 'title slug companyId deadline status category prizes')
+        .populate('challengeId', 'title slug companyId assignedReviewers deadline status category prizes')
         .populate('userId', 'name avatar innovationScore')
         .lean();
     if (!submission)
@@ -162,13 +177,16 @@ async function getSubmissionById(req, res) {
     const ownerId = submission.userId?._id ?? submission.userId;
     const isOwner = String(ownerId) === req.user.userId;
     const isAdmin = req.user.role === 'admin';
+    const challengeObj = submission.challengeId;
+    const isAssignedReviewer = Array.isArray(challengeObj?.assignedReviewers)
+        && challengeObj.assignedReviewers.some((id) => String(id) === req.user?.userId);
     let isChallengeCompany = false;
-    if (!isOwner && !isAdmin && req.user.role === 'company') {
+    if (!isOwner && !isAdmin && !isAssignedReviewer && req.user.role === 'company') {
         const company = await Company_model_1.Company.findOne({ userId: req.user.userId }).select('_id').lean();
-        const challengeCompanyId = submission.challengeId?.companyId;
+        const challengeCompanyId = challengeObj?.companyId;
         isChallengeCompany = Boolean(company && challengeCompanyId && String(challengeCompanyId) === String(company._id));
     }
-    if (!isOwner && !isAdmin && !isChallengeCompany) {
+    if (!isOwner && !isAdmin && !isAssignedReviewer && !isChallengeCompany) {
         throw (0, errorHandler_middleware_1.forbidden)('You do not have permission to view this submission');
     }
     res.status(200).json({ success: true, message: 'Submission loaded', data: submission });
@@ -197,6 +215,10 @@ async function updateSubmission(req, res) {
         updateFields.title = payload.title;
     if (payload.description !== undefined)
         updateFields.description = payload.description;
+    if (payload.problemUnderstanding !== undefined)
+        updateFields.problemUnderstanding = payload.problemUnderstanding;
+    if (payload.proposedSolution !== undefined)
+        updateFields.proposedSolution = payload.proposedSolution;
     if (payload.solutionUrl !== undefined)
         updateFields.solutionUrl = payload.solutionUrl;
     if (payload.githubUrl !== undefined)
@@ -215,20 +237,24 @@ async function updateSubmission(req, res) {
         const filesMap = files;
         const newFileUrls = [...(submission.files ?? [])];
         if (filesMap.pdf?.[0]) {
+            assertFileSignature(filesMap.pdf[0]);
             const url = await (0, cloudinary_service_1.uploadPDF)(filesMap.pdf[0].buffer, makeSafeUploadId(req.user.userId, filesMap.pdf[0].originalname));
             updateFields.pdfUrl = url;
             newFileUrls.push(url);
         }
         if (filesMap.video?.[0]) {
+            assertFileSignature(filesMap.video[0]);
             const url = await (0, cloudinary_service_1.uploadVideo)(filesMap.video[0].buffer, makeSafeUploadId(req.user.userId, filesMap.video[0].originalname));
             updateFields.videoUrl = url;
             newFileUrls.push(url);
         }
         if (filesMap.image?.[0]) {
+            assertFileSignature(filesMap.image[0]);
             const url = await (0, cloudinary_service_1.uploadImage)(filesMap.image[0].buffer, makeSafeUploadId(req.user.userId, filesMap.image[0].originalname));
             newFileUrls.push(url);
         }
         if (filesMap.code?.[0]) {
+            assertFileSignature(filesMap.code[0]);
             const uploaded = await (0, cloudinary_service_1.uploadFile)(filesMap.code[0].buffer, {
                 folder: 'open-innovation-marketplace/code',
                 publicId: makeSafeUploadId(req.user.userId, filesMap.code[0].originalname),
@@ -349,6 +375,18 @@ async function getSubmissionsByChallenge(req, res) {
     const challengeId = String(req.params.challengeId ?? '');
     if (!mongoose_1.default.isValidObjectId(challengeId))
         throw (0, errorHandler_middleware_1.validationError)('Invalid challenge ID');
+    const challenge = await Challenge_model_1.Challenge.findById(challengeId).select('companyId assignedReviewers').lean();
+    if (!challenge)
+        throw (0, errorHandler_middleware_1.notFound)('Challenge not found');
+    // Determine whether caller is authorized to inspect private submission links/scores
+    let isOrganizerOrAdmin = req.user?.role === 'admin';
+    const isAssignedReviewer = Boolean(req.user && Array.isArray(challenge.assignedReviewers)
+        && challenge.assignedReviewers.some((id) => String(id) === req.user?.userId));
+    if (!isOrganizerOrAdmin && req.user?.role === 'company') {
+        const company = await Company_model_1.Company.findOne({ userId: req.user.userId }).select('_id').lean();
+        isOrganizerOrAdmin = Boolean(company && String(challenge.companyId) === String(company._id));
+    }
+    const canViewAll = isOrganizerOrAdmin || isAssignedReviewer;
     const { page, limit, skip } = (0, security_utils_1.parsePagination)(req.query.page, req.query.limit, 10, 50);
     const allowedStatuses = new Set(['submitted', 'underReview', 'shortlisted', 'winner', 'rejected']);
     const statusList = String(req.query.status ?? '')
@@ -358,7 +396,7 @@ async function getSubmissionsByChallenge(req, res) {
     const query = { challengeId };
     if (statusList.length > 0)
         query.status = { $in: statusList };
-    const [submissions, total] = await Promise.all([
+    const [rawSubmissions, total] = await Promise.all([
         Submission_model_1.Submission.find(query)
             .select('_id title status userId challengeId updatedAt score aiScore githubUrl solutionUrl')
             .skip(skip)
@@ -368,6 +406,24 @@ async function getSubmissionsByChallenge(req, res) {
             .lean(),
         Submission_model_1.Submission.countDocuments(query)
     ]);
+    const submissions = rawSubmissions.map((sub) => {
+        const ownerId = String(sub.userId?._id ?? sub.userId ?? '');
+        const isOwn = Boolean(req.user && ownerId === req.user.userId);
+        const canViewPrivate = canViewAll || isOwn;
+        if (canViewPrivate) {
+            return { ...sub, isOwnSubmission: isOwn };
+        }
+        // Redact private URLs and scores for unauthorized/unauthenticated viewers
+        return {
+            _id: sub._id,
+            title: sub.status === 'winner' ? sub.title : 'Private Submission',
+            status: sub.status,
+            challengeId: sub.challengeId,
+            updatedAt: sub.updatedAt,
+            userId: { name: sub.status === 'winner' ? sub.userId?.name : 'Participant', avatar: '' },
+            isOwnSubmission: false
+        };
+    });
     res.status(200).json({
         success: true,
         message: 'Submissions loaded',

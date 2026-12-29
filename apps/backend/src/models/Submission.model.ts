@@ -13,6 +13,8 @@ const submissionSchema = new Schema<any>(
     userId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     title: { type: String, required: true, trim: true },
     description: { type: String, required: true },
+    problemUnderstanding: { type: String, default: '' },
+    proposedSolution: { type: String, default: '' },
     solutionUrl: { type: String },
     githubUrl: { type: String },
     videoUrl: { type: String },

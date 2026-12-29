@@ -85,11 +85,38 @@ function clearAuthCookies(res: Response) {
   res.clearCookie('userRole', base);
 }
 
+function computeProfileCompletion(role: string, user: any, profile?: any, links?: { githubLink: string; linkedinLink: string; portfolioLink: string }): number {
+  if (role === 'company') {
+    const checks = [
+      Boolean(user?.name),
+      Boolean(profile?.companyName),
+      Boolean(profile?.industry),
+      Boolean(profile?.description),
+      Boolean(profile?.website),
+      Boolean(profile?.location)
+    ];
+    return Math.round((checks.filter(Boolean).length / checks.length) * 100);
+  }
+  if (role === 'admin') return 100;
+  const checks = [
+    Boolean(user?.name),
+    Boolean(profile?.college),
+    Boolean(profile?.degree),
+    Boolean(profile?.branch),
+    Boolean(profile?.graduationYear),
+    Array.isArray(profile?.skills) && profile.skills.length > 0,
+    Boolean(profile?.bio),
+    Boolean(links?.githubLink),
+    Boolean(links?.linkedinLink || links?.portfolioLink)
+  ];
+  return Math.round((checks.filter(Boolean).length / checks.length) * 100);
+}
+
 function stripSensitiveUser(user: any, profile?: any, options: { includeEmail?: boolean } = { includeEmail: true }): Record<string, unknown> {
   const links: string[] = Array.isArray(profile?.portfolioLinks) ? profile.portfolioLinks : [];
   const githubLink = links.find((l) => l.includes('github.com')) ?? '';
   const linkedinLink = links.find((l) => l.includes('linkedin.com')) ?? '';
-  const portfolioLink = links.find((l) => !l.includes('github.com') && !l.includes('linkedin.com')) ?? links[0] ?? '';
+  const portfolioLink = links.find((l) => !l.includes('github.com') && !l.includes('linkedin.com')) ?? '';
 
   const base: Record<string, unknown> = {
     id: String(user._id),
@@ -97,6 +124,10 @@ function stripSensitiveUser(user: any, profile?: any, options: { includeEmail?: 
     role: user.role,
     avatar: user.avatar || '',
     bio: user.role === 'company' ? (profile?.description || '') : (profile?.bio || ''),
+    college: profile?.college || '',
+    degree: profile?.degree || '',
+    branch: profile?.branch || '',
+    graduationYear: profile?.graduationYear ?? undefined,
     skills: profile?.skills || [],
     github: githubLink,
     linkedin: linkedinLink,
@@ -111,6 +142,7 @@ function stripSensitiveUser(user: any, profile?: any, options: { includeEmail?: 
     verificationStatus: profile?.verificationStatus || undefined,
     innovationScore: user.innovationScore ?? 0,
     totalWins: profile?.totalWins ?? 0,
+    profileCompletion: computeProfileCompletion(user.role, user, profile, { githubLink, linkedinLink, portfolioLink }),
     isVerified: Boolean(user.isVerified),
     isActive: Boolean(user.isActive),
     createdAt: user.createdAt,
@@ -181,6 +213,11 @@ export async function register(req: Request, res: Response): Promise<void> {
       profileObj = await InnovatorProfile.create({
         userId: user._id,
         bio: payload.bio || '',
+        location: payload.location || '',
+        college: payload.college || '',
+        degree: payload.degree || '',
+        branch: payload.branch || '',
+        graduationYear: payload.graduationYear,
         skills: payload.skills ?? [],
         portfolioLinks,
         totalWins: 0
@@ -430,6 +467,36 @@ export async function changePassword(req: Request, res: Response): Promise<void>
   res.status(200).json({ success: true, message: 'Password updated successfully', data: null });
 }
 
+export async function resendVerification(req: Request, res: Response): Promise<void> {
+  const payload = forgotPasswordSchema.parse(req.body);
+  const genericMessage = 'If an unverified account with that email exists, a new verification link has been sent.';
+
+  const user = await User.findOne({ email: payload.email }).select('+verificationToken +verificationTokenExpires');
+  if (!user || !user.isActive || user.isVerified) {
+    res.status(200).json({ success: true, message: genericMessage, data: null });
+    return;
+  }
+
+  const verifyToken = generateOpaqueToken(32);
+  user.verificationToken = hashToken(verifyToken);
+  user.verificationTokenExpires = new Date(Date.now() + VERIFICATION_TTL_MS);
+  await user.save();
+
+  const frontendUrl = (process.env.FRONTEND_URL ?? 'http://localhost:3000').split(',')[0].trim().replace(/\/+$/, '');
+  const verifyLink = `${frontendUrl}/verify-email/${verifyToken}`;
+  const emailSent = await sendAuthEmail(
+    user.email,
+    'Verify your Open Innovation Marketplace email',
+    `Verify your email by visiting:\n${verifyLink}\n\nThis link expires in 24 hours.`
+  );
+
+  res.status(200).json({
+    success: true,
+    message: genericMessage,
+    data: emailSent ? null : { emailServiceConfigured: false }
+  });
+}
+
 export async function verifyEmail(req: Request, res: Response): Promise<void> {
   const params = verifyEmailSchema.parse({ token: req.params.token });
   const tokenHash = hashToken(params.token);
@@ -573,12 +640,22 @@ export async function updateProfile(req: Request, res: Response): Promise<void> 
       profileObj = await InnovatorProfile.create({
         userId: user._id,
         bio: payload.bio ?? '',
+        location: payload.location ?? '',
+        college: payload.college ?? '',
+        degree: payload.degree ?? '',
+        branch: payload.branch ?? '',
+        graduationYear: payload.graduationYear,
         skills: payload.skills ?? [],
         portfolioLinks: links,
         totalWins: 0
       });
     } else {
       if (payload.bio !== undefined) profileObj.bio = payload.bio;
+      if (payload.location !== undefined) profileObj.location = payload.location;
+      if (payload.college !== undefined) profileObj.college = payload.college;
+      if (payload.degree !== undefined) profileObj.degree = payload.degree;
+      if (payload.branch !== undefined) profileObj.branch = payload.branch;
+      if (payload.graduationYear !== undefined) profileObj.graduationYear = payload.graduationYear;
       if (payload.skills !== undefined) profileObj.skills = payload.skills;
       if (
         payload.portfolioUrl !== undefined ||

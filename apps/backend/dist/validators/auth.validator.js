@@ -1,13 +1,18 @@
 "use strict";
 /*
- * Purpose: Auth request validation schemas.
+ * Purpose: Auth and profile request validation schemas.
  * Public registration strictly allows only 'company' and 'innovator' roles.
+ * Personal emails (e.g., Gmail) and students from any college/university are supported.
  */
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.updateProfileSchema = exports.changePasswordSchema = exports.verifyEmailSchema = exports.resetPasswordSchema = exports.forgotPasswordSchema = exports.refreshTokenSchema = exports.loginSchema = exports.registerSchema = exports.strongPasswordSchema = void 0;
 const zod_1 = require("zod");
 const security_utils_1 = require("../utils/security.utils");
 const safeUrl = zod_1.z.string().trim().refine(security_utils_1.isHttpUrl, 'URL must use http:// or https://').optional().or(zod_1.z.literal(''));
+const graduationYearSchema = zod_1.z
+    .union([zod_1.z.coerce.number().int().min(1990, 'Invalid graduation year').max(2035, 'Invalid graduation year'), zod_1.z.literal(''), zod_1.z.null()])
+    .transform((val) => (val === '' || val === null ? undefined : val))
+    .optional();
 exports.strongPasswordSchema = zod_1.z
     .string()
     .min(8, 'Password must be at least 8 characters long')
@@ -19,6 +24,11 @@ exports.registerSchema = zod_1.z.object({
     role: zod_1.z.enum(['company', 'innovator'], {
         errorMap: () => ({ message: 'Role must be either innovator or company' })
     }),
+    college: zod_1.z.string().trim().max(200).optional(),
+    degree: zod_1.z.string().trim().max(120).optional(),
+    branch: zod_1.z.string().trim().max(120).optional(),
+    graduationYear: graduationYearSchema,
+    location: zod_1.z.string().trim().max(120).optional(),
     skills: zod_1.z.array(zod_1.z.string().trim().min(1).max(60)).max(30).optional(),
     companyName: zod_1.z.string().trim().min(2).max(160).optional(),
     industry: zod_1.z.string().trim().max(80).optional(),
@@ -54,6 +64,10 @@ exports.updateProfileSchema = zod_1.z.object({
     avatar: safeUrl,
     avatarUrl: safeUrl,
     bio: zod_1.z.string().trim().max(2000).optional(),
+    college: zod_1.z.string().trim().max(200).optional(),
+    degree: zod_1.z.string().trim().max(120).optional(),
+    branch: zod_1.z.string().trim().max(120).optional(),
+    graduationYear: graduationYearSchema,
     skills: zod_1.z.array(zod_1.z.string().trim().min(1).max(60)).max(30).optional(),
     portfolioUrl: safeUrl,
     githubUrl: safeUrl,

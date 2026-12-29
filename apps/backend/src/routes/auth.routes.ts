@@ -24,6 +24,7 @@ import {
   logout,
   refreshToken,
   register,
+  resendVerification,
   resetPassword,
   updateProfile,
   verifyEmail
@@ -38,6 +39,7 @@ authRouter.post('/refresh-token', refreshRateLimiter, refreshToken);
 authRouter.post('/forgot-password', authRateLimiter, validateBody(forgotPasswordSchema), forgotPassword);
 authRouter.post('/reset-password', authRateLimiter, validateBody(resetPasswordSchema), resetPassword);
 authRouter.post('/change-password', authenticateJWT, authRateLimiter, validateBody(changePasswordSchema), changePassword);
+authRouter.post('/resend-verification', authRateLimiter, validateBody(forgotPasswordSchema), resendVerification);
 authRouter.get('/verify-email/:token', authRateLimiter, verifyEmail);
 authRouter.get('/me', authenticateJWT, getMe);
 authRouter.get('/socket-token', authenticateJWT, getSocketToken);

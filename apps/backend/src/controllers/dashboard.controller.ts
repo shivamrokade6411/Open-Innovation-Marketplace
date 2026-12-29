@@ -1,12 +1,15 @@
 /*
- * Purpose: Participant and Company Dashboard metrics controller (no N+1 queries, real MongoDB data).
+ * Purpose: Participant and Company Dashboard metrics controller (no N+1 queries, real MongoDB data,
+ * accurate unranked handling for zero-score users).
  */
 
 import type { Request, Response } from 'express';
 import mongoose from 'mongoose';
 import { Challenge } from '../models/Challenge.model';
 import { Submission } from '../models/Submission.model';
+import { SubmissionReview } from '../models/SubmissionReview.model';
 import { Company } from '../models/Company.model';
+import { InnovatorProfile } from '../models/InnovatorProfile.model';
 import { User } from '../models/User.model';
 import { SavedChallenge } from '../models/SavedChallenge.model';
 import { Notification } from '../models/Notification.model';
@@ -19,7 +22,8 @@ export async function getParticipantDashboard(req: Request, res: Response): Prom
   const user = await User.findById(userId).select('name email avatar role innovationScore isVerified').lean();
   if (!user) throw notFound('User not found');
 
-  const [submissions, saved, notifications, usersCountAhead, availableChallengesCount] = await Promise.all([
+  const [profile, submissions, saved, notifications, availableChallengesCount] = await Promise.all([
+    InnovatorProfile.findOne({ userId }).lean(),
     Submission.find({ userId })
       .populate('challengeId', 'title slug deadline prizes status category')
       .sort({ updatedAt: -1 })
@@ -31,9 +35,35 @@ export async function getParticipantDashboard(req: Request, res: Response): Prom
       })
       .lean(),
     Notification.find({ userId }).sort({ createdAt: -1 }).limit(8).lean(),
-    User.countDocuments({ role: 'innovator', innovationScore: { $gt: user.innovationScore || 0 } }),
     Challenge.countDocuments({ status: 'active', deadline: { $gt: new Date() } })
   ]);
+
+  // Never display a fake #1 rank for users with zero score
+  const score = Number(user.innovationScore ?? 0);
+  let rank: number | null = null;
+  if (score > 0) {
+    const usersCountAhead = await User.countDocuments({
+      role: 'innovator',
+      innovationScore: { $gt: score }
+    });
+    rank = usersCountAhead + 1;
+  }
+
+  const links: string[] = Array.isArray(profile?.portfolioLinks) ? profile.portfolioLinks : [];
+  const hasGithub = links.some((l) => l.includes('github.com'));
+  const hasLinkedinOrPortfolio = links.some((l) => !l.includes('github.com'));
+  const profileChecks = [
+    Boolean(user.name),
+    Boolean((profile as any)?.college),
+    Boolean((profile as any)?.degree),
+    Boolean((profile as any)?.branch),
+    Boolean((profile as any)?.graduationYear),
+    Array.isArray(profile?.skills) && profile.skills.length > 0,
+    Boolean(profile?.bio),
+    hasGithub,
+    hasLinkedinOrPortfolio
+  ];
+  const profileCompletion = Math.round((profileChecks.filter(Boolean).length / profileChecks.length) * 100);
 
   const savedChallenges = saved.map((s) => s.challengeId).filter(Boolean);
   const activeChallengeIds = submissions.map((s) => (s.challengeId as any)?._id || s.challengeId).filter(Boolean);
@@ -63,13 +93,16 @@ export async function getParticipantDashboard(req: Request, res: Response): Prom
   const rejectedSubmissions = submissions.filter((s) => s.status === 'rejected').length;
 
   const achievements = [];
+  if (profileCompletion === 100) {
+    achievements.push({ id: 'profile_complete', title: 'Complete Profile', description: 'Filled out all profile fields', icon: 'award' });
+  }
   if (submissions.length > 0) {
-    achievements.push({ id: 'first_step', title: 'Innovator', description: 'Submitted your first solution', icon: 'zap' });
+    achievements.push({ id: 'first_step', title: 'Innovator', description: 'Submitted your first project', icon: 'zap' });
   }
   if (shortlistedSubmissions > 0) {
-    achievements.push({ id: 'shortlisted', title: 'Shortlisted', description: 'Had a solution shortlisted by a company', icon: 'star' });
+    achievements.push({ id: 'shortlisted', title: 'Shortlisted', description: 'Had a solution shortlisted', icon: 'star' });
   }
-  if ((user.innovationScore ?? 0) >= 100) {
+  if (score >= 100) {
     achievements.push({ id: 'century', title: 'Centurion', description: 'Reached 100+ innovation score', icon: 'award' });
   }
   if (acceptedSubmissions > 0) {
@@ -94,8 +127,9 @@ export async function getParticipantDashboard(req: Request, res: Response): Prom
         name: user.name,
         email: user.email,
         avatar: user.avatar,
-        innovationScore: user.innovationScore || 0,
-        rank: usersCountAhead + 1
+        innovationScore: score,
+        rank,
+        profileCompletion
       },
       metrics: {
         totalSubmissions: submissions.length,
@@ -103,7 +137,8 @@ export async function getParticipantDashboard(req: Request, res: Response): Prom
         shortlistedSubmissions,
         acceptedSubmissions,
         rejectedSubmissions,
-        availableChallenges: availableChallengesCount
+        availableChallenges: availableChallengesCount,
+        profileCompletion
       },
       submissions,
       savedChallenges,
@@ -129,8 +164,7 @@ export async function getCompanyDashboard(req: Request, res: Response): Promise<
   const challenges = await Challenge.find({ companyId: company._id }).sort({ createdAt: -1 }).lean();
   const challengeIds = challenges.map((c) => c._id);
 
-  // Single aggregation eliminates N+1 submission count queries
-  const [subCountsByChallenge, subStatusCounts] = await Promise.all([
+  const [subCountsByChallenge, subStatusCounts, allSubIds] = await Promise.all([
     Submission.aggregate([
       { $match: { challengeId: { $in: challengeIds } } },
       { $group: { _id: '$challengeId', count: { $sum: 1 } } }
@@ -138,8 +172,13 @@ export async function getCompanyDashboard(req: Request, res: Response): Promise<
     Submission.aggregate([
       { $match: { challengeId: { $in: challengeIds } } },
       { $group: { _id: '$status', count: { $sum: 1 } } }
-    ])
+    ]),
+    Submission.find({ challengeId: { $in: challengeIds } }).select('_id').lean()
   ]);
+
+  const completedEvaluations = allSubIds.length > 0
+    ? await SubmissionReview.countDocuments({ submissionId: { $in: allSubIds.map((s) => s._id) } })
+    : 0;
 
   const countMap = new Map(subCountsByChallenge.map((r: any) => [String(r._id), r.count]));
   const statusMap: Record<string, number> = {};
@@ -178,6 +217,7 @@ export async function getCompanyDashboard(req: Request, res: Response): Promise<
         totalSubmissions,
         pendingReviews: (statusMap.submitted ?? 0) + (statusMap.underReview ?? 0),
         shortlistedSubmissions: statusMap.shortlisted ?? 0,
+        completedEvaluations,
         winners: statusMap.winner ?? 0,
         totalViews,
         conversionRate

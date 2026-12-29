@@ -14,6 +14,7 @@ exports.refreshToken = refreshToken;
 exports.forgotPassword = forgotPassword;
 exports.resetPassword = resetPassword;
 exports.changePassword = changePassword;
+exports.resendVerification = resendVerification;
 exports.verifyEmail = verifyEmail;
 exports.getMe = getMe;
 exports.getUserProfileById = getUserProfileById;
@@ -80,17 +81,48 @@ function clearAuthCookies(res) {
     res.clearCookie('refreshToken', base);
     res.clearCookie('userRole', base);
 }
+function computeProfileCompletion(role, user, profile, links) {
+    if (role === 'company') {
+        const checks = [
+            Boolean(user?.name),
+            Boolean(profile?.companyName),
+            Boolean(profile?.industry),
+            Boolean(profile?.description),
+            Boolean(profile?.website),
+            Boolean(profile?.location)
+        ];
+        return Math.round((checks.filter(Boolean).length / checks.length) * 100);
+    }
+    if (role === 'admin')
+        return 100;
+    const checks = [
+        Boolean(user?.name),
+        Boolean(profile?.college),
+        Boolean(profile?.degree),
+        Boolean(profile?.branch),
+        Boolean(profile?.graduationYear),
+        Array.isArray(profile?.skills) && profile.skills.length > 0,
+        Boolean(profile?.bio),
+        Boolean(links?.githubLink),
+        Boolean(links?.linkedinLink || links?.portfolioLink)
+    ];
+    return Math.round((checks.filter(Boolean).length / checks.length) * 100);
+}
 function stripSensitiveUser(user, profile, options = { includeEmail: true }) {
     const links = Array.isArray(profile?.portfolioLinks) ? profile.portfolioLinks : [];
     const githubLink = links.find((l) => l.includes('github.com')) ?? '';
     const linkedinLink = links.find((l) => l.includes('linkedin.com')) ?? '';
-    const portfolioLink = links.find((l) => !l.includes('github.com') && !l.includes('linkedin.com')) ?? links[0] ?? '';
+    const portfolioLink = links.find((l) => !l.includes('github.com') && !l.includes('linkedin.com')) ?? '';
     const base = {
         id: String(user._id),
         name: user.name,
         role: user.role,
         avatar: user.avatar || '',
         bio: user.role === 'company' ? (profile?.description || '') : (profile?.bio || ''),
+        college: profile?.college || '',
+        degree: profile?.degree || '',
+        branch: profile?.branch || '',
+        graduationYear: profile?.graduationYear ?? undefined,
         skills: profile?.skills || [],
         github: githubLink,
         linkedin: linkedinLink,
@@ -105,6 +137,7 @@ function stripSensitiveUser(user, profile, options = { includeEmail: true }) {
         verificationStatus: profile?.verificationStatus || undefined,
         innovationScore: user.innovationScore ?? 0,
         totalWins: profile?.totalWins ?? 0,
+        profileCompletion: computeProfileCompletion(user.role, user, profile, { githubLink, linkedinLink, portfolioLink }),
         isVerified: Boolean(user.isVerified),
         isActive: Boolean(user.isActive),
         createdAt: user.createdAt,
@@ -170,6 +203,11 @@ async function register(req, res) {
             profileObj = await InnovatorProfile_model_1.InnovatorProfile.create({
                 userId: user._id,
                 bio: payload.bio || '',
+                location: payload.location || '',
+                college: payload.college || '',
+                degree: payload.degree || '',
+                branch: payload.branch || '',
+                graduationYear: payload.graduationYear,
                 skills: payload.skills ?? [],
                 portfolioLinks,
                 totalWins: 0
@@ -377,6 +415,27 @@ async function changePassword(req, res) {
     setAuthCookies(res, tokens, user.role);
     res.status(200).json({ success: true, message: 'Password updated successfully', data: null });
 }
+async function resendVerification(req, res) {
+    const payload = auth_validator_1.forgotPasswordSchema.parse(req.body);
+    const genericMessage = 'If an unverified account with that email exists, a new verification link has been sent.';
+    const user = await User_model_1.User.findOne({ email: payload.email }).select('+verificationToken +verificationTokenExpires');
+    if (!user || !user.isActive || user.isVerified) {
+        res.status(200).json({ success: true, message: genericMessage, data: null });
+        return;
+    }
+    const verifyToken = (0, jwt_utils_1.generateOpaqueToken)(32);
+    user.verificationToken = (0, jwt_utils_1.hashToken)(verifyToken);
+    user.verificationTokenExpires = new Date(Date.now() + VERIFICATION_TTL_MS);
+    await user.save();
+    const frontendUrl = (process.env.FRONTEND_URL ?? 'http://localhost:3000').split(',')[0].trim().replace(/\/+$/, '');
+    const verifyLink = `${frontendUrl}/verify-email/${verifyToken}`;
+    const emailSent = await sendAuthEmail(user.email, 'Verify your Open Innovation Marketplace email', `Verify your email by visiting:\n${verifyLink}\n\nThis link expires in 24 hours.`);
+    res.status(200).json({
+        success: true,
+        message: genericMessage,
+        data: emailSent ? null : { emailServiceConfigured: false }
+    });
+}
 async function verifyEmail(req, res) {
     const params = auth_validator_1.verifyEmailSchema.parse({ token: req.params.token });
     const tokenHash = (0, jwt_utils_1.hashToken)(params.token);
@@ -505,6 +564,11 @@ async function updateProfile(req, res) {
             profileObj = await InnovatorProfile_model_1.InnovatorProfile.create({
                 userId: user._id,
                 bio: payload.bio ?? '',
+                location: payload.location ?? '',
+                college: payload.college ?? '',
+                degree: payload.degree ?? '',
+                branch: payload.branch ?? '',
+                graduationYear: payload.graduationYear,
                 skills: payload.skills ?? [],
                 portfolioLinks: links,
                 totalWins: 0
@@ -513,6 +577,16 @@ async function updateProfile(req, res) {
         else {
             if (payload.bio !== undefined)
                 profileObj.bio = payload.bio;
+            if (payload.location !== undefined)
+                profileObj.location = payload.location;
+            if (payload.college !== undefined)
+                profileObj.college = payload.college;
+            if (payload.degree !== undefined)
+                profileObj.degree = payload.degree;
+            if (payload.branch !== undefined)
+                profileObj.branch = payload.branch;
+            if (payload.graduationYear !== undefined)
+                profileObj.graduationYear = payload.graduationYear;
             if (payload.skills !== undefined)
                 profileObj.skills = payload.skills;
             if (payload.portfolioUrl !== undefined ||

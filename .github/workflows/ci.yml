@@ -21,7 +21,7 @@ jobs:
         run: pnpm --filter @oim/shared build
       - name: TypeScript typecheck
         run: pnpm typecheck
-      - name: Run unit, security, and integration tests
+      - name: Run unit, security, Phase 1 rubric, and integration tests
         run: pnpm test
       - name: Production build (backend)
         run: pnpm --filter backend build
@@ -40,7 +40,7 @@ jobs:
           node-version: 20
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm audit --audit-level=high || true
+      - run: pnpm audit --audit-level=high
 
   docker-build:
     runs-on: ubuntu-latest

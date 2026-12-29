@@ -13,6 +13,11 @@ export interface IAuthUser extends Partial<Omit<IUser, '_id' | 'passwordHash' | 
   role: UserRole;
   avatar?: string;
   bio?: string;
+  college?: string;
+  degree?: string;
+  branch?: string;
+  graduationYear?: number;
+  profileCompletion?: number;
   skills?: string[];
   github?: string;
   linkedin?: string;

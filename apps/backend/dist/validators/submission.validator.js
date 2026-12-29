@@ -31,6 +31,8 @@ exports.submissionSchema = zod_1.z.object({
     challengeId: zod_1.z.string().trim().min(1, 'Challenge ID is required'),
     title: zod_1.z.string().trim().min(3, 'Title must be at least 3 characters').max(200),
     description: zod_1.z.string().trim().min(20, 'Description must be at least 20 characters').max(10000),
+    problemUnderstanding: zod_1.z.string().trim().max(5000).optional().default(''),
+    proposedSolution: zod_1.z.string().trim().max(5000).optional().default(''),
     solutionUrl: safeUrl,
     githubUrl: safeUrl,
     videoUrl: safeUrl,

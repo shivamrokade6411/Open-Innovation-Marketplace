@@ -40,22 +40,22 @@ export default function SubmissionReviewPage(): JSX.Element {
   const router = useRouter();
   const queryClient = useQueryClient();
 
-  // Rubric score states (0-100)
-  const [scoreInnovation, setScoreInnovation] = useState(80);
+  // Phase 1 Rubric score states (0-100): 20/25/20/15/20
+  const [scoreProblemUnderstanding, setScoreProblemUnderstanding] = useState(80);
   const [scoreTechnical, setScoreTechnical] = useState(80);
-  const [scoreImpact, setScoreImpact] = useState(80);
-  const [scoreFeasibility, setScoreFeasibility] = useState(80);
-  const [scorePresentation, setScorePresentation] = useState(80);
+  const [scoreInnovation, setScoreInnovation] = useState(80);
+  const [scoreUsabilityTesting, setScoreUsabilityTesting] = useState(80);
+  const [scoreDocumentationDemo, setScoreDocumentationDemo] = useState(80);
   const [evaluationComments, setEvaluationComments] = useState('');
   const [statusNotes, setStatusNotes] = useState('');
 
   // Dynamically calculate client-side weighted score
   const clientWeightedScore =
-    scoreInnovation * 0.25 +
+    scoreProblemUnderstanding * 0.2 +
     scoreTechnical * 0.25 +
-    scoreImpact * 0.25 +
-    scoreFeasibility * 0.15 +
-    scorePresentation * 0.10;
+    scoreInnovation * 0.2 +
+    scoreUsabilityTesting * 0.15 +
+    scoreDocumentationDemo * 0.2;
 
   // Fetch submission and review details
   const { data: detailData, isLoading, error } = useQuery({
@@ -83,11 +83,11 @@ export default function SubmissionReviewPage(): JSX.Element {
   const submitReviewMutation = useMutation({
     mutationFn: async () => {
       const res = await api.post(`/api/submissions/${submissionId}/reviews`, {
-        scoreInnovation,
+        scoreProblemUnderstanding,
         scoreTechnical,
-        scoreImpact,
-        scoreFeasibility,
-        scorePresentation,
+        scoreInnovation,
+        scoreUsabilityTesting,
+        scoreDocumentationDemo,
         comments: evaluationComments
       });
       return res.data.data;
@@ -193,7 +193,22 @@ export default function SubmissionReviewPage(): JSX.Element {
           {/* Project Details */}
           <div className="rounded-2xl border border-white/5 bg-white/5 p-6 backdrop-blur space-y-4">
             <h3 className="text-lg font-bold">Project Details</h3>
-            <p className="text-white/80 text-sm leading-relaxed whitespace-pre-line">{submission.description}</p>
+            {submission.problemUnderstanding && (
+              <div>
+                <h4 className="text-xs font-semibold uppercase text-white/50">Problem Understanding</h4>
+                <p className="text-white/80 text-sm leading-relaxed whitespace-pre-line mt-1">{submission.problemUnderstanding}</p>
+              </div>
+            )}
+            {submission.proposedSolution && (
+              <div>
+                <h4 className="text-xs font-semibold uppercase text-white/50">Proposed Solution</h4>
+                <p className="text-white/80 text-sm leading-relaxed whitespace-pre-line mt-1">{submission.proposedSolution}</p>
+              </div>
+            )}
+            <div>
+              <h4 className="text-xs font-semibold uppercase text-white/50">Summary</h4>
+              <p className="text-white/80 text-sm leading-relaxed whitespace-pre-line mt-1">{submission.description}</p>
+            </div>
             {submission.techStack && submission.techStack.length > 0 && (
               <div className="flex flex-wrap gap-2 pt-2">
                 {submission.techStack.map((tech: string) => (
@@ -238,6 +253,33 @@ export default function SubmissionReviewPage(): JSX.Element {
             </div>
           </div>
 
+          {/* Saved Reviews & Evaluation History */}
+          <div className="rounded-2xl border border-white/5 bg-white/5 p-6 backdrop-blur space-y-4">
+            <h3 className="text-lg font-bold flex items-center gap-2">
+              <MessageSquare className="h-5 w-5 text-brand-primary" /> Reviewer Evaluations ({reviews.length})
+            </h3>
+            {reviews.length === 0 ? (
+              <p className="text-xs text-white/40 py-2">No evaluations submitted yet.</p>
+            ) : (
+              <div className="space-y-3">
+                {reviews.map((rev: any) => (
+                  <div key={rev._id} className="rounded-xl border border-white/10 bg-white/[0.03] p-4 text-xs space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-white">{rev.judgeId?.name ?? 'Reviewer'}</span>
+                      <span className="text-sm font-black text-brand-primary">{rev.weightedScore}/100</span>
+                    </div>
+                    {rev.comments && <p className="text-white/75">{rev.comments}</p>}
+                    {Array.isArray(rev.history) && rev.history.length > 0 && (
+                      <p className="text-[11px] text-white/40">
+                        Previous revisions preserved: {rev.history.length}
+                      </p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
           {/* Timeline Audit Logs */}
           <div className="rounded-2xl border border-white/5 bg-white/5 p-6 backdrop-blur space-y-4">
             <h3 className="text-lg font-bold flex items-center gap-2">
@@ -279,11 +321,11 @@ export default function SubmissionReviewPage(): JSX.Element {
 
             {/* Range inputs */}
             {[
-              { label: 'Innovation (25%)', val: scoreInnovation, set: setScoreInnovation },
-              { label: 'Technical Quality (25%)', val: scoreTechnical, set: setScoreTechnical },
-              { label: 'Impact (25%)', val: scoreImpact, set: setScoreImpact },
-              { label: 'Feasibility (15%)', val: scoreFeasibility, set: setScoreFeasibility },
-              { label: 'Presentation (10%)', val: scorePresentation, set: setScorePresentation }
+              { label: 'Problem Understanding (20%)', val: scoreProblemUnderstanding, set: setScoreProblemUnderstanding },
+              { label: 'Technical Implementation (25%)', val: scoreTechnical, set: setScoreTechnical },
+              { label: 'Innovation (20%)', val: scoreInnovation, set: setScoreInnovation },
+              { label: 'Usability and Testing (15%)', val: scoreUsabilityTesting, set: setScoreUsabilityTesting },
+              { label: 'Documentation and Demo (20%)', val: scoreDocumentationDemo, set: setScoreDocumentationDemo }
             ].map((criterion) => (
               <div key={criterion.label} className="space-y-1">
                 <div className="flex justify-between text-xs text-white/60">

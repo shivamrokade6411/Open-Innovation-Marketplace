@@ -45,7 +45,7 @@ export default function ChallengesPage(): JSX.Element {
   const [remoteOnly, setRemoteOnly] = useState(false);
   const [minPrize, setMinPrize] = useState(0);
   const [sortBy, setSortBy] = useState('newest');
-  const [selectedStatus, setSelectedStatus] = useState<string>('all');
+  const [selectedStatus, setSelectedStatus] = useState<string>('active');
   const [selectedDeadline, setSelectedDeadline] = useState<string>('all');
   const [industry, setIndustry] = useState<string>('all');
   const [company, setCompany] = useState<string>('');
@@ -157,13 +157,13 @@ export default function ChallengesPage(): JSX.Element {
 
   const categories = [
     { value: 'all', label: 'All Categories' },
-    { value: 'ai', label: 'Artificial Intelligence' },
-    { value: 'web', label: 'Web Development' },
-    { value: 'mobile', label: 'Mobile Apps' },
-    { value: 'blockchain', label: 'Blockchain & Crypto' },
-    { value: 'cloud', label: 'Cloud Infrastructure' },
-    { value: 'iot', label: 'Internet of Things' },
-    { value: 'design', label: 'UI/UX Design' },
+    { value: 'fullstack', label: 'Full-Stack Development' },
+    { value: 'ai-ml', label: 'AI / Machine Learning' },
+    { value: 'cybersecurity', label: 'Cybersecurity' },
+    { value: 'data-science', label: 'Data Science' },
+    { value: 'cloud-devops', label: 'Cloud / DevOps' },
+    { value: 'mobile', label: 'Mobile Development' },
+    { value: 'iot-embedded', label: 'IoT / Embedded Systems' },
     { value: 'other', label: 'Other' }
   ];
 
