@@ -18,6 +18,6 @@
 10. Configure Cloudinary with the free tier credentials and confirm upload folders are writable.
 11. Configure Sentry for the frontend with the Next.js SDK and for the backend with the Express SDK.
 12. Deploy the frontend to Vercel with `vercel --prod` and the production environment variables set in the Vercel project.
-13. Build and publish the backend Docker image to Docker Hub, then trigger the Render deploy hook.
+13. Add the `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN`, and `RENDER_DEPLOY_HOOK_URL` repository Actions secrets, then build and publish the backend Docker image to Docker Hub and trigger the Render deploy hook.
 14. Confirm production CORS, cookies, and callback URLs point at the Vercel frontend and Render backend domains.
 15. Run smoke tests for auth, challenge browsing, submission upload, realtime chat, notifications, and payments.
