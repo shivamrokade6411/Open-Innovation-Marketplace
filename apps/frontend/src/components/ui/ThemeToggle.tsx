@@ -3,9 +3,8 @@
 import { useTheme } from 'next-themes';
 import { useEffect, useState } from 'react';
 import { Sun, Moon } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
 
-export function ThemeToggle(): JSX.Element | null {
+export function ThemeToggle(): JSX.Element {
   const { resolvedTheme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
 
@@ -15,36 +14,37 @@ export function ThemeToggle(): JSX.Element | null {
 
   if (!mounted) {
     return (
-      <div className="h-10 w-10 rounded-xl bg-slate-100 dark:bg-surface-card-dark animate-pulse" />
+      <div
+        aria-hidden="true"
+        className="h-10 w-10 rounded-xl bg-slate-200/70 dark:bg-slate-800/70 animate-pulse"
+      />
     );
   }
 
   const isDark = resolvedTheme === 'dark';
 
+  const handleToggle = () => {
+    const nextTheme = isDark ? 'light' : 'dark';
+    setTheme(nextTheme);
+    // Keep DOM class immediately in sync for instant visual feedback
+    if (typeof document !== 'undefined') {
+      document.documentElement.classList.toggle('dark', nextTheme === 'dark');
+    }
+  };
+
   return (
-    <motion.button
-      whileHover={{ scale: 1.05 }}
-      whileTap={{ scale: 0.95 }}
-      onClick={() => setTheme(isDark ? 'light' : 'dark')}
-      aria-label="Toggle theme"
-      className="relative h-10 w-10 flex items-center justify-center rounded-xl bg-slate-100 dark:bg-indigo-950/80 text-slate-700 dark:text-white border border-slate-200 dark:border-indigo-500/35 hover:bg-slate-200 dark:hover:bg-indigo-900/60 transition-colors"
+    <button
+      type="button"
+      onClick={handleToggle}
+      aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+      title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+      className="relative inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-slate-100 text-slate-700 transition-all hover:bg-slate-200 active:scale-95 dark:border-indigo-500/35 dark:bg-indigo-950/80 dark:text-white dark:hover:bg-indigo-900/60"
     >
-      <AnimatePresence mode="wait" initial={false}>
-        <motion.div
-          key={isDark ? 'dark' : 'light'}
-          initial={{ y: -10, opacity: 0, rotate: -45 }}
-          animate={{ y: 0, opacity: 1, rotate: 0 }}
-          exit={{ y: 10, opacity: 0, rotate: 45 }}
-          transition={{ duration: 0.2, ease: 'easeInOut' }}
-          className="absolute"
-        >
-          {isDark ? (
-            <Moon className="h-5 w-5 text-white fill-white/10" />
-          ) : (
-            <Sun className="h-5 w-5 text-amber-500 fill-amber-500/20" />
-          )}
-        </motion.div>
-      </AnimatePresence>
-    </motion.button>
+      {isDark ? (
+        <Moon className="h-5 w-5 text-white fill-white/10" />
+      ) : (
+        <Sun className="h-5 w-5 text-amber-500 fill-amber-500/20" />
+      )}
+    </button>
   );
 }

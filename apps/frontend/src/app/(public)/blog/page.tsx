@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 
 export default function BlogPage(): JSX.Element {
   return (
-    <div className="min-h-screen bg-[#0a0a0f] text-white selection:bg-purple-500 selection:text-white overflow-hidden pb-24">
+    <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-[#0a0a0f] dark:text-white selection:bg-purple-500 selection:text-white overflow-hidden pb-24">
       {/* Decorative Gradients */}
       <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-7xl h-[500px] pointer-events-none opacity-30">
         <div className="absolute top-[-10%] left-[10%] w-[350px] h-[350px] rounded-full bg-purple-600/20 blur-[130px]" />

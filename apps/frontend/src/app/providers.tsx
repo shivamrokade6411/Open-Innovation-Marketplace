@@ -36,7 +36,13 @@ export function Providers({ children }: { children: ReactNode }): JSX.Element {
     <Provider store={store}>
       <AuthInitializer>
         <QueryClientProvider client={queryClient}>
-          <ThemeProvider attribute="class" defaultTheme="dark" enableSystem>
+          <ThemeProvider
+            attribute="class"
+            defaultTheme="dark"
+            enableSystem={false}
+            storageKey="oim-theme"
+            disableTransitionOnChange
+          >
             {children}
             <Toaster
               position="top-right"
