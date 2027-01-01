@@ -49,12 +49,27 @@ export default function NotificationsPage(): JSX.Element {
   useEffect(() => {
     if (!socket) return;
     const handleNew = (notif: NotificationRecord) => {
-      setItems((prev) => [notif, ...prev]);
-      setUnreadCount((c) => c + 1);
+      setItems((prev) => {
+        if (notif._id && prev.some((n) => n._id === notif._id)) return prev;
+        setUnreadCount((c) => c + (notif.isRead ? 0 : 1));
+        return [notif, ...prev];
+      });
+    };
+    const handleRead = (data: { notificationId?: string }) => {
+      if (!data?.notificationId) return;
+      setItems((prev) => prev.map((n) => (n._id === data.notificationId ? { ...n, isRead: true } : n)));
+    };
+    const handleBulkRead = () => {
+      setItems((prev) => prev.map((n) => ({ ...n, isRead: true })));
+      setUnreadCount(0);
     };
     socket.on('new_notification', handleNew);
+    socket.on('notification_read', handleRead);
+    socket.on('bulk_read', handleBulkRead);
     return () => {
       socket.off('new_notification', handleNew);
+      socket.off('notification_read', handleRead);
+      socket.off('bulk_read', handleBulkRead);
     };
   }, [socket]);
 

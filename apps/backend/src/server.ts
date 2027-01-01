@@ -17,6 +17,7 @@ import { registerChatNamespace } from './sockets/chat.socket';
 import { registerNotificationNamespace } from './sockets/notification.socket';
 import { registerSubmissionsNamespace } from './sockets/submissions.socket';
 import { registerFeedbackNamespace } from './sockets/feedback.socket';
+import { registerChallengesNamespace } from './sockets/challenges.socket';
 
 const port = Number(process.env.PORT ?? 5000);
 const server = http.createServer(app);
@@ -40,6 +41,7 @@ registerChatNamespace(io);
 registerNotificationNamespace(io);
 registerSubmissionsNamespace(io);
 registerFeedbackNamespace(io);
+registerChallengesNamespace(io);
 
 async function start(): Promise<void> {
   await connectDatabase();

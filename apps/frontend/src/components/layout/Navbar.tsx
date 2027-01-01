@@ -1,12 +1,14 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useSelector } from 'react-redux';
-import { LayoutDashboard, User, Settings, LogOut, Menu, X } from 'lucide-react';
+import { Bell, LayoutDashboard, User, Settings, LogOut, Menu, X } from 'lucide-react';
 import { useAppDispatch } from '../../lib/useAppDispatch';
 import { logoutThunk, clearAuth } from '../../store/authSlice';
+import { api } from '../../services/api';
+import { useSocket } from '../../hooks/useSocket';
 import type { RootState } from '../../store';
 import { ThemeToggle } from '../ui/ThemeToggle';
 import { Avatar } from '../ui/Avatar';
@@ -27,6 +29,40 @@ export function Navbar(): JSX.Element {
   const isAuthenticated = useSelector((state: RootState) => state.auth.isAuthenticated);
   const isLoading = useSelector((state: RootState) => state.auth.isLoading);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const notifSocket = useSocket('/notifications', isAuthenticated);
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      setUnreadCount(0);
+      return;
+    }
+    let active = true;
+    api
+      .get('/api/notifications?unreadOnly=true&limit=1')
+      .then((res) => {
+        if (active) setUnreadCount(Number(res.data?.meta?.unreadCount ?? 0));
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [isAuthenticated]);
+
+  useEffect(() => {
+    if (!notifSocket) return;
+    const onNew = () => setUnreadCount((c) => c + 1);
+    const onBulk = () => setUnreadCount(0);
+    const onRead = () => setUnreadCount((c) => Math.max(0, c - 1));
+    notifSocket.on('new_notification', onNew);
+    notifSocket.on('bulk_read', onBulk);
+    notifSocket.on('notification_read', onRead);
+    return () => {
+      notifSocket.off('new_notification', onNew);
+      notifSocket.off('bulk_read', onBulk);
+      notifSocket.off('notification_read', onRead);
+    };
+  }, [notifSocket]);
 
   const handleLogout = async () => {
     try {
@@ -75,15 +111,34 @@ export function Navbar(): JSX.Element {
               Blog
             </Link>
             {isAuthenticated && (
-              <Link href={getDashboardPath(user?.role)} className="text-sm font-medium text-slate-600 hover:text-indigo-600 dark:text-slate-300 dark:hover:text-cyan-400 transition-colors">
-                Dashboard
-              </Link>
+              <>
+                <Link href={getDashboardPath(user?.role)} className="text-sm font-medium text-slate-600 hover:text-indigo-600 dark:text-slate-300 dark:hover:text-cyan-400 transition-colors">
+                  Dashboard
+                </Link>
+                <Link href="/reviews" className="text-sm font-medium text-slate-600 hover:text-indigo-600 dark:text-slate-300 dark:hover:text-cyan-400 transition-colors">
+                  Reviews
+                </Link>
+              </>
             )}
           </nav>
 
           <div className="h-6 w-px bg-slate-200 dark:bg-white/10 hidden md:block" />
 
           <div className="hidden md:flex items-center gap-4">
+            {isAuthenticated && (
+              <Link
+                href="/notifications"
+                aria-label="Notifications"
+                className="relative flex h-9 w-9 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/10 transition-colors"
+              >
+                <Bell className="h-4 w-4" />
+                {unreadCount > 0 && (
+                  <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-indigo-600 px-1 text-[10px] font-bold text-white">
+                    {unreadCount > 9 ? '9+' : unreadCount}
+                  </span>
+                )}
+              </Link>
+            )}
             <ThemeToggle />
 
             {isLoading && !isAuthenticated ? (
@@ -183,6 +238,18 @@ export function Navbar(): JSX.Element {
               Blog
             </Link>
             {isAuthenticated && user && (
+              <>
+                <Link href={getDashboardPath(user.role)} onClick={() => setMobileMenuOpen(false)} className="px-3 py-2.5 rounded-lg text-base font-medium text-slate-700 dark:text-slate-300">
+                  Dashboard
+                </Link>
+                <Link href="/reviews" onClick={() => setMobileMenuOpen(false)} className="px-3 py-2.5 rounded-lg text-base font-medium text-slate-700 dark:text-slate-300">
+                  Assigned Reviews
+                </Link>
+                <Link href="/notifications" onClick={() => setMobileMenuOpen(false)} className="px-3 py-2.5 rounded-lg text-base font-medium text-slate-700 dark:text-slate-300">
+                  Notifications {unreadCount > 0 ? `(${unreadCount})` : ''}
+                </Link>
+              </>
+            )}
               <>
                 <div className="my-2 border-t border-slate-200 dark:border-white/5" />
                 <Link href="/profile" onClick={() => setMobileMenuOpen(false)} className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-base font-medium text-slate-700 dark:text-slate-300">

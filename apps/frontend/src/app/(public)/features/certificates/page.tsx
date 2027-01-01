@@ -1,41 +1,37 @@
 'use client';
 
 import Link from 'next/link';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, ShieldCheck } from 'lucide-react';
+import { Button } from '../../../../components/ui/Button';
 
 export default function CertificatesFeaturePage(): JSX.Element {
   return (
     <main className="min-h-screen bg-[#020d1f] text-white">
-      <header className="border-b border-[#1a2c45] bg-[#020d1f]">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4 lg:px-8">
-          <Link href="/" className="text-4xl font-extrabold tracking-[-0.04em] text-transparent bg-gradient-to-r from-[#67d6ff] via-[#7d9af7] to-[#c17cff] bg-clip-text">
-            Open Innovation Marketplace
-          </Link>
-        </div>
-      </header>
-
-      <div className="mx-auto max-w-7xl px-6 pb-16 pt-10 md:px-8 lg:px-10">
+      <div className="mx-auto max-w-5xl px-6 pb-16 pt-12 md:px-8 lg:px-10">
         <Link href="/" className="mb-8 inline-flex items-center gap-2 text-sm text-slate-300 transition hover:text-white">
           <ArrowLeft className="h-4 w-4" /> Back to Home
         </Link>
 
-        <div className="max-w-5xl">
-          <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-[#1d9e66]/30 bg-[#1f5e44]/40 px-3 py-1.5 text-xs font-semibold uppercase tracking-wide text-[#5ee6ae]">
-            <span className="inline-flex h-2 w-2 rounded-full bg-[#5ee6ae]" />
-            Coming Soon
-          </div>
-
-          <h1 className="max-w-5xl text-5xl font-black leading-[0.95] tracking-[-0.05em] text-[#5ee6ae] md:text-8xl">
-            Verified Certificates & Rewards
-          </h1>
-
-          <p className="mt-5 text-lg text-slate-300 md:text-2xl">
-            Feature #4 - Cryptographic certificates and blockchain integration
-          </p>
+        <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold uppercase tracking-wide text-emerald-300">
+          <ShieldCheck className="h-3.5 w-3.5" />
+          Live & Verifiable
         </div>
 
-        <div className="mt-12 rounded-2xl border border-[#233756] bg-[#0f2138]/80 p-6 text-left text-lg text-slate-300 shadow-[inset_0_1px_0_rgba(255,255,255,0.02)]">
-          This feature is being built. Check back soon!
+        <h1 className="text-4xl font-black leading-tight tracking-tight text-white md:text-6xl">
+          Verified Certificates & Recognition
+        </h1>
+
+        <p className="mt-5 max-w-2xl text-lg text-slate-300">
+          Challenge organizers and administrators can issue SHA-256 verifiable certificates with QR codes directly for evaluated submissions.
+        </p>
+
+        <div className="mt-10 flex flex-wrap gap-4">
+          <Button asChild>
+            <Link href="/certificates/verify">Verify a Certificate</Link>
+          </Button>
+          <Button variant="outline" asChild>
+            <Link href="/certificates">View My Certificates</Link>
+          </Button>
         </div>
       </div>
     </main>

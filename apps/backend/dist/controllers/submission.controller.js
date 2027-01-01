@@ -290,7 +290,7 @@ async function reviewSubmission(req, res) {
         body: `Your submission "${submission.title}" is being reviewed.`
     }).catch(() => undefined);
     const io = req.app.get('io');
-    io?.of('/submissions').to(`challenge:${submission.challengeId}`).emit('submission_updated', {
+    io?.of('/submissions').to(`challenge:${submission.challengeId}:authorized`).emit('submission_updated', {
         submissionId: String(submission._id),
         status: submission.status,
         score: submission.score
@@ -314,7 +314,7 @@ async function shortlistSubmission(req, res) {
         body: `Congratulations! Your submission "${submission.title}" has been shortlisted.`
     }).catch(() => undefined);
     const io = req.app.get('io');
-    io?.of('/submissions').to(`challenge:${submission.challengeId}`).emit('submission_updated', {
+    io?.of('/submissions').to(`challenge:${submission.challengeId}:authorized`).emit('submission_updated', {
         submissionId: String(submission._id),
         status: submission.status
     });
@@ -345,7 +345,7 @@ async function selectWinner(req, res) {
         body: `Congratulations! Your submission "${submission.title}" won the challenge.`
     }).catch(() => undefined);
     const io = req.app.get('io');
-    io?.of('/submissions').to(`challenge:${submission.challengeId}`).emit('submission_updated', {
+    io?.of('/submissions').to(`challenge:${submission.challengeId}:authorized`).emit('submission_updated', {
         submissionId: String(submission._id),
         status: submission.status
     });

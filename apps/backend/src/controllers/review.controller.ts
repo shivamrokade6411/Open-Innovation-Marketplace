@@ -39,7 +39,7 @@ export function calculateRubricScore(scores: {
   return Math.round(raw * 10) / 10;
 }
 
-async function assertSubmissionAccess(submissionId: string, req: Request, mode: 'read' | 'review') {
+async function assertSubmissionAccess(submissionId: string, req: Request, mode: 'read' | 'review' | 'award') {
   if (!req.user) throw unauthorized('Authentication required');
   if (!mongoose.isValidObjectId(submissionId)) throw validationError('Invalid submission ID');
 
@@ -55,6 +55,13 @@ async function assertSubmissionAccess(submissionId: string, req: Request, mode: 
     Array.isArray(challenge?.assignedReviewers) &&
       challenge.assignedReviewers.some((id: any) => String(id) === req.user?.userId)
   );
+
+  if (mode === 'award') {
+    if (!isChallengeOwner) {
+      throw forbidden('Only the challenge organizer or an admin can select winners or runner-ups');
+    }
+    return submission;
+  }
 
   if (mode === 'review') {
     if (!isChallengeOwner && !isAssignedReviewer) {
@@ -171,18 +178,33 @@ export async function submitReview(req: Request, res: Response): Promise<void> {
     data: { submissionId: String(submission._id) }
   }).catch(() => undefined);
 
+  const io = req.app.get('io');
+  io?.of('/submissions').to(`challenge:${submission.challengeId}:authorized`).emit('submission_evaluated', {
+    submissionId: String(submission._id),
+    score: avgScore,
+    weightedScore,
+    timestamp: new Date().toISOString()
+  });
+  io?.of('/feedback').to(`submission-${submissionId}`).emit('feedback-updated', {
+    submissionId: String(submission._id),
+    score: avgScore,
+    review
+  });
+
   res.status(200).json({ success: true, message: 'Submission evaluated successfully', data: review });
 }
 
 export async function updateSubmissionStatus(req: Request, res: Response): Promise<void> {
   const { submissionId } = req.params;
-  const submission = await assertSubmissionAccess(submissionId, req, 'review');
-
   const { action, notes } = req.body ?? {};
   const validActions = ['submitted', 'underReview', 'shortlisted', 'rejected', 'finalist', 'winner', 'runner_up'];
   if (!validActions.includes(action)) {
     throw validationError(`Invalid status action. Allowed: ${validActions.join(', ')}`);
   }
+
+  // Only the challenge organizer or admin may crown winners / runner-ups
+  const isAwardAction = action === 'winner' || action === 'runner_up';
+  const submission = await assertSubmissionAccess(submissionId, req, isAwardAction ? 'award' : 'review');
 
   const prevStatus = submission.status;
   let mappedStatus = submission.status;
@@ -218,7 +240,7 @@ export async function updateSubmissionStatus(req: Request, res: Response): Promi
   }).catch(() => undefined);
 
   const io = req.app.get('io');
-  io?.of('/submissions').to(`challenge:${submission.challengeId}`).emit('submission_updated', {
+  io?.of('/submissions').to(`challenge:${submission.challengeId}:authorized`).emit('submission_updated', {
     submissionId: String(submission._id),
     status: submission.status
   });

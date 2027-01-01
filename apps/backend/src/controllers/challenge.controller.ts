@@ -11,6 +11,8 @@ import { Submission } from '../models/Submission.model';
 import { Company } from '../models/Company.model';
 import { User } from '../models/User.model';
 import { safeCacheDelPattern, safeCacheGet, safeCacheSet } from '../config/redis';
+import { createNotification } from '../services/notification.service';
+import { emitChallengeEvent } from '../sockets/challenges.socket';
 import { AppError, forbidden, notFound, unauthorized, validationError } from '../middleware/errorHandler.middleware';
 import { assignReviewersSchema, challengeSchema, updateChallengeSchema } from '../validators/challenge.validator';
 import { escapeRegex, parsePagination, safeRegex } from '../utils/security.utils';
@@ -85,16 +87,29 @@ export async function assignReviewers(req: Request, res: Response): Promise<void
     throw validationError(`No active user account found for reviewer email(s): ${missing.join(', ')}`);
   }
 
-  challenge.assignedReviewers = users.map((u) => String(u._id));
+  const previousIds = new Set((challenge.assignedReviewers ?? []).map((id: any) => String(id)));
+  const nextIds = users.map((u) => String(u._id));
+  challenge.assignedReviewers = nextIds;
   await challenge.save();
   await invalidateChallengeCaches();
+
+  const newlyAssigned = nextIds.filter((id) => !previousIds.has(id));
+  await Promise.all(
+    newlyAssigned.map((reviewerId) =>
+      createNotification(reviewerId, 'challenge', {
+        title: 'Assigned as challenge reviewer',
+        body: `You have been assigned to review submissions for "${challenge.title}".`,
+        data: { challengeId: String(challenge._id), slug: (challenge as any).slug }
+      }).catch(() => undefined)
+    )
+  );
 
   res.status(200).json({
     success: true,
     message: 'Assigned reviewers updated',
     data: {
       challengeId: String(challenge._id),
-      reviewers: users.map((u) => ({ id: String(u._id), name: u.name, email: u.email, role: u.role }))
+      reviewers: users.map((u) => ({ id: String(u._id), _id: String(u._id), name: u.name, email: u.email, role: u.role }))
     }
   });
 }
@@ -288,6 +303,10 @@ export async function createChallenge(req: Request, res: Response): Promise<void
   await Company.findByIdAndUpdate(company._id, { $inc: { totalChallenges: 1 } });
   await invalidateChallengeCaches();
 
+  if (challenge.status === 'active') {
+    emitChallengeEvent(req.app.get('io'), 'challenge_published', challenge);
+  }
+
   res.status(201).json({ success: true, message: 'Challenge created', data: challenge.toObject() });
 }
 
@@ -361,6 +380,7 @@ export async function getChallengeById(req: Request, res: Response): Promise<voi
         }
   )
     .populate('companyId', 'companyName logo slug description industry size location website verificationStatus userId')
+    .populate('assignedReviewers', 'name email role')
     .lean();
 
   if (!challenge) {
@@ -375,9 +395,12 @@ export async function getChallengeById(req: Request, res: Response): Promise<voi
     throw notFound('Challenge not found');
   }
 
-  // Strip company owner userId before returning publicly
+  // Strip private fields before returning publicly
   if (populatedCompany && typeof populatedCompany === 'object' && 'userId' in populatedCompany) {
     delete populatedCompany.userId;
+  }
+  if (!isOwner && !isAdmin) {
+    delete (challenge as any).assignedReviewers;
   }
 
   await Challenge.findByIdAndUpdate(challenge._id, { $inc: { views: 1 } });
@@ -411,6 +434,12 @@ export async function updateChallenge(req: Request, res: Response): Promise<void
   await challenge.save();
   await invalidateChallengeCaches();
 
+  if (challenge.status === 'active') {
+    emitChallengeEvent(req.app.get('io'), 'challenge_updated', challenge);
+  } else if (challenge.status === 'review' || challenge.status === 'completed' || challenge.status === 'cancelled') {
+    emitChallengeEvent(req.app.get('io'), 'challenge_closed', challenge);
+  }
+
   res.status(200).json({ success: true, message: 'Challenge updated', data: challenge.toObject() });
 }
 
@@ -419,6 +448,7 @@ export async function deleteChallenge(req: Request, res: Response): Promise<void
   challenge.status = 'cancelled';
   await challenge.save();
   await invalidateChallengeCaches();
+  emitChallengeEvent(req.app.get('io'), 'challenge_closed', challenge);
   res.status(200).json({ success: true, message: 'Challenge closed/cancelled', data: null });
 }
 
@@ -427,6 +457,7 @@ export async function publishChallenge(req: Request, res: Response): Promise<voi
   challenge.status = 'active';
   await challenge.save();
   await invalidateChallengeCaches();
+  emitChallengeEvent(req.app.get('io'), 'challenge_published', challenge);
   res.status(200).json({ success: true, message: 'Challenge published', data: challenge.toObject() });
 }
 
@@ -435,6 +466,7 @@ export async function closeChallenge(req: Request, res: Response): Promise<void>
   challenge.status = req.body?.status === 'completed' ? 'completed' : 'review';
   await challenge.save();
   await invalidateChallengeCaches();
+  emitChallengeEvent(req.app.get('io'), 'challenge_closed', challenge);
   res.status(200).json({ success: true, message: 'Challenge closed', data: challenge.toObject() });
 }
 
@@ -485,7 +517,12 @@ export async function getMyPostedChallenges(req: Request, res: Response): Promis
   const { page, limit, skip } = parsePagination(req.query.page, req.query.limit, 20, 100);
   const [total, challenges] = await Promise.all([
     Challenge.countDocuments({ companyId: company._id }),
-    Challenge.find({ companyId: company._id }).sort({ createdAt: -1 }).skip(skip).limit(limit).lean()
+    Challenge.find({ companyId: company._id })
+      .populate('assignedReviewers', 'name email role')
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit)
+      .lean()
   ]);
   res.status(200).json({
     success: true,

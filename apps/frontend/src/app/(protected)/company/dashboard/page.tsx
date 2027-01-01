@@ -1,8 +1,9 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useSelector } from 'react-redux';
 import {
   Briefcase,
   CheckCircle,
@@ -14,12 +15,32 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { api } from '../../../../services/api';
+import { useSocket } from '../../../../hooks/useSocket';
+import { selectIsAuthenticated } from '../../../../store/authSlice';
 import { Button } from '../../../../components/ui/Button';
 
 export default function CompanyDashboard(): JSX.Element {
   const queryClient = useQueryClient();
+  const isAuthenticated = useSelector(selectIsAuthenticated);
+  const notifSocket = useSocket('/notifications', isAuthenticated);
   const [selectedChallengeId, setSelectedChallengeId] = useState<string | null>(null);
   const [reviewerEmailInput, setReviewerEmailInput] = useState('');
+
+  useEffect(() => {
+    if (!notifSocket) return;
+    const onNotif = (notif: { type?: string; title?: string }) => {
+      if (notif?.type === 'submission') {
+        void queryClient.invalidateQueries({ queryKey: ['company-dashboard'] });
+        if (selectedChallengeId) {
+          void queryClient.invalidateQueries({ queryKey: ['company-challenge-submissions', selectedChallengeId] });
+        }
+      }
+    };
+    notifSocket.on('new_notification', onNotif);
+    return () => {
+      notifSocket.off('new_notification', onNotif);
+    };
+  }, [notifSocket, queryClient, selectedChallengeId]);
 
   const { data: response, isLoading, error } = useQuery({
     queryKey: ['company-dashboard'],
@@ -60,6 +81,7 @@ export default function CompanyDashboard(): JSX.Element {
     onSuccess: () => {
       toast.success('Assigned reviewers updated!');
       setReviewerEmailInput('');
+      void queryClient.invalidateQueries({ queryKey: ['company-dashboard'] });
     },
     onError: (err: any) => {
       toast.error(err?.response?.data?.message ?? 'Failed to assign reviewers.');
@@ -200,6 +222,12 @@ export default function CompanyDashboard(): JSX.Element {
                             Close
                           </button>
                         )}
+                        <Link
+                          href={`/company/challenges/${challenge._id}/edit`}
+                          className="rounded-lg bg-slate-500/15 px-3 py-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-500/25"
+                        >
+                          Edit
+                        </Link>
                         <button
                           type="button"
                           onClick={() => setSelectedChallengeId(challenge._id)}
@@ -230,29 +258,64 @@ export default function CompanyDashboard(): JSX.Element {
             </button>
           </div>
 
-          <div className="flex flex-wrap gap-2">
-            <input
-              type="text"
-              value={reviewerEmailInput}
-              onChange={(e) => setReviewerEmailInput(e.target.value)}
-              placeholder="Assign reviewer emails (comma-separated)..."
-              className="flex-1 min-w-[240px] rounded-xl border border-slate-300 dark:border-white/10 bg-white dark:bg-slate-950 px-3 py-2 text-xs"
-            />
-            <Button
-              size="sm"
-              loading={assignReviewersMutation.isPending}
-              onClick={() => {
-                const emails = reviewerEmailInput.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
-                if (emails.length === 0) {
-                  toast.error('Enter at least one reviewer email address.');
-                  return;
-                }
-                assignReviewersMutation.mutate({ id: selectedChallengeId, emails });
-              }}
-            >
-              Save Reviewers
-            </Button>
-          </div>
+          {(() => {
+            const selectedChallenge = recentChallenges.find((c: any) => c._id === selectedChallengeId);
+            const currentReviewers: Array<{ _id?: string; id?: string; name?: string; email: string }> =
+              Array.isArray(selectedChallenge?.assignedReviewers) ? selectedChallenge.assignedReviewers : [];
+            const currentEmails = currentReviewers.map((r) => String(r.email ?? '').toLowerCase()).filter(Boolean);
+            return (
+              <div className="space-y-3">
+                {currentReviewers.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-semibold text-slate-500">Assigned reviewers:</span>
+                    {currentReviewers.map((rev) => (
+                      <span
+                        key={rev._id ?? rev.id ?? rev.email}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-indigo-500/30 bg-indigo-500/10 px-3 py-1 text-xs font-medium text-indigo-500"
+                      >
+                        {rev.name ? `${rev.name} (${rev.email})` : rev.email}
+                        <button
+                          type="button"
+                          aria-label={`Remove ${rev.email}`}
+                          onClick={() => {
+                            const next = currentEmails.filter((e) => e !== String(rev.email).toLowerCase());
+                            assignReviewersMutation.mutate({ id: selectedChallengeId, emails: next });
+                          }}
+                          className="ml-0.5 text-indigo-400 hover:text-red-500"
+                        >
+                          ×
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                )}
+                <div className="flex flex-wrap gap-2">
+                  <input
+                    type="text"
+                    value={reviewerEmailInput}
+                    onChange={(e) => setReviewerEmailInput(e.target.value)}
+                    placeholder="Add reviewer email(s), comma-separated..."
+                    className="flex-1 min-w-[240px] rounded-xl border border-slate-300 dark:border-white/10 bg-white dark:bg-slate-950 px-3 py-2 text-xs"
+                  />
+                  <Button
+                    size="sm"
+                    loading={assignReviewersMutation.isPending}
+                    onClick={() => {
+                      const newEmails = reviewerEmailInput.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+                      if (newEmails.length === 0) {
+                        toast.error('Enter at least one reviewer email address.');
+                        return;
+                      }
+                      const merged = Array.from(new Set([...currentEmails, ...newEmails]));
+                      assignReviewersMutation.mutate({ id: selectedChallengeId, emails: merged });
+                    }}
+                  >
+                    Add Reviewers
+                  </Button>
+                </div>
+              </div>
+            );
+          })()}
 
           {loadingSubs ? (
             <p className="py-6 text-center text-sm text-slate-500">Loading submissions...</p>
@@ -272,7 +335,7 @@ export default function CompanyDashboard(): JSX.Element {
                     </div>
                   </div>
                   <Button variant="outline" size="sm" asChild>
-                    <Link href={`/company/challenges/${selectedChallengeId}/submissions/${sub._id}`}>
+                    <Link href={`/submissions/${sub._id}/evaluate`}>
                       Evaluate <ExternalLink className="h-3.5 w-3.5" />
                     </Link>
                   </Button>

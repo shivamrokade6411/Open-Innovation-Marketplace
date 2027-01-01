@@ -161,7 +161,10 @@ export async function getCompanyDashboard(req: Request, res: Response): Promise<
     throw new AppError('Company profile not found', 404, 'COMPANY_NOT_FOUND');
   }
 
-  const challenges = await Challenge.find({ companyId: company._id }).sort({ createdAt: -1 }).lean();
+  const challenges = await Challenge.find({ companyId: company._id })
+    .populate('assignedReviewers', 'name email role')
+    .sort({ createdAt: -1 })
+    .lean();
   const challengeIds = challenges.map((c) => c._id);
 
   const [subCountsByChallenge, subStatusCounts, allSubIds] = await Promise.all([
@@ -198,7 +201,8 @@ export async function getCompanyDashboard(req: Request, res: Response): Promise<
     status: c.status,
     submissions: countMap.get(String(c._id)) ?? 0,
     views: c.views || 0,
-    deadline: c.deadline
+    deadline: c.deadline,
+    assignedReviewers: Array.isArray((c as any).assignedReviewers) ? (c as any).assignedReviewers : []
   }));
 
   res.status(200).json({

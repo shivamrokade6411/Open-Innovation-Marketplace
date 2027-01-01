@@ -37,8 +37,14 @@ async function canAccessWorkspace(submissionId, userId, role) {
         .lean();
     if (team)
         return true;
+    const challenge = (await Challenge_model_1.Challenge.findById(submission.challengeId)
+        .select('companyId assignedReviewers')
+        .lean());
+    if (Array.isArray(challenge?.assignedReviewers) &&
+        challenge.assignedReviewers.some((id) => String(id) === userId)) {
+        return true;
+    }
     if (role === 'company') {
-        const challenge = await Challenge_model_1.Challenge.findById(submission.challengeId).select('companyId').lean();
         const company = await Company_model_1.Company.findOne({ userId }).select('_id').lean();
         return Boolean(challenge && company && String(challenge.companyId) === String(company._id));
     }

@@ -1,6 +1,6 @@
 /*
- * Purpose: Reusable authenticated Socket.io client hook.
- * Connects to the backend origin with an in-memory socket token issued via HTTP-only cookie auth.
+ * Purpose: Reusable Socket.io client hook with automatic reconnect,
+ * silent token refresh on auth expiry, and optional public namespace support.
  */
 
 'use client';
@@ -16,7 +16,11 @@ function getBackendSocketOrigin(): string {
   return window.location.origin;
 }
 
-export function useSocket(namespace = '/notifications', enabled = true): Socket | null {
+export function useSocket(
+  namespace = '/notifications',
+  enabled = true,
+  requireAuth = true
+): Socket | null {
   const [socket, setSocket] = useState<Socket | null>(null);
 
   useEffect(() => {
@@ -27,25 +31,55 @@ export function useSocket(namespace = '/notifications', enabled = true): Socket 
 
     let active = true;
     let instance: Socket | null = null;
+    let refreshingToken = false;
 
-    async function connect(): Promise<void> {
+    async function fetchToken(): Promise<string | null> {
       try {
         const res = await api.get('/api/auth/socket-token');
-        const token = res.data?.data?.token as string | undefined;
-        if (!active || !token) return;
-
-        instance = io(`${getBackendSocketOrigin()}${namespace}`, {
-          auth: { token },
-          withCredentials: true,
-          transports: ['websocket', 'polling']
-        });
-
-        if (active) {
-          setSocket(instance);
-        }
+        return (res.data?.data?.token as string | undefined) ?? null;
       } catch {
-        // Unauthenticated or backend unreachable
-        if (active) setSocket(null);
+        return null;
+      }
+    }
+
+    async function connect(): Promise<void> {
+      let token: string | null = null;
+      if (requireAuth) {
+        token = await fetchToken();
+        if (!active || !token) return;
+      }
+
+      instance = io(`${getBackendSocketOrigin()}${namespace}`, {
+        ...(token ? { auth: { token } } : {}),
+        withCredentials: true,
+        transports: ['websocket', 'polling'],
+        reconnection: true,
+        reconnectionAttempts: Infinity,
+        reconnectionDelay: 1000,
+        reconnectionDelayMax: 10000
+      });
+
+      if (requireAuth) {
+        instance.on('connect_error', async (err) => {
+          if (!active || refreshingToken) return;
+          const msg = String(err?.message ?? '');
+          if (msg.toLowerCase().includes('unauthorized') || msg.toLowerCase().includes('expired')) {
+            refreshingToken = true;
+            try {
+              const fresh = await fetchToken();
+              if (fresh && instance && active) {
+                instance.auth = { token: fresh };
+                instance.connect();
+              }
+            } finally {
+              refreshingToken = false;
+            }
+          }
+        });
+      }
+
+      if (active) {
+        setSocket(instance);
       }
     }
 
@@ -56,7 +90,7 @@ export function useSocket(namespace = '/notifications', enabled = true): Socket 
       instance?.disconnect();
       setSocket(null);
     };
-  }, [namespace, enabled]);
+  }, [namespace, enabled, requireAuth]);
 
   return socket;
 }

@@ -308,18 +308,20 @@ export default function GradingFeaturePage(): JSX.Element {
             <ArrowLeft className="h-4 w-4" /> Back to Home
           </Link>
           <div className="max-w-4xl">
-            <div className="inline-flex items-center gap-2 mb-4 px-3 py-1 rounded-full bg-yellow-600/20 border border-yellow-500/30">
-              <Zap className="h-4 w-4 text-yellow-400" />
-              <span className="text-xs font-semibold text-yellow-300 uppercase">Coming Soon</span>
+            <div className="inline-flex items-center gap-2 mb-4 px-3 py-1 rounded-full bg-indigo-600/20 border border-indigo-500/30">
+              <Zap className="h-4 w-4 text-indigo-400" />
+              <span className="text-xs font-semibold text-indigo-300 uppercase">Advisory Only</span>
             </div>
-            <h1 className="text-5xl md:text-6xl font-bold bg-gradient-to-r from-yellow-400 to-orange-400 bg-clip-text text-transparent">
-              Automated AI Grading
+            <h1 className="text-5xl md:text-6xl font-bold bg-gradient-to-r from-indigo-400 to-cyan-400 bg-clip-text text-transparent">
+              Advisory AI Feedback
             </h1>
-            <p className="mt-4 text-lg text-slate-400">Feature #3 - LLM-powered code quality and plagiarism scoring</p>
+            <p className="mt-4 text-lg text-slate-400">Optional OpenAI-assisted feedback — human reviewers always determine final scores.</p>
           </div>
         </div>
         <Card variant="glass" className="border-white/5 bg-[#121218] p-8 max-w-2xl">
-          <p className="text-slate-400">This feature is being built. The grading server is currently not configured or offline. Check back soon!</p>
+          <p className="text-slate-300">
+            Advisory AI feedback is currently unavailable because <code className="text-indigo-300">OPENAI_API_KEY</code> is not configured on the server. All official challenge scoring is performed by authorized human reviewers using the 100-point rubric.
+          </p>
         </Card>
       </main>
     );
@@ -900,7 +902,7 @@ export default function GradingFeaturePage(): JSX.Element {
                     {submissions.length === 0 && (
                       <tr>
                         <td colSpan={7} className="text-center py-12 text-slate-500 text-xs font-light">
-                          No hackathon submissions have been received yet. Use the Sandbox to evaluate mock files.
+                          No submissions have been received yet for your challenges.
                         </td>
                       </tr>
                     )}

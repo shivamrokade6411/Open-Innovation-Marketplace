@@ -35,15 +35,21 @@ async function assertCanAccessSubmission(submissionId: string, req: AuthRequest,
 
   if (req.user.role === 'admin') return { ok: true, submission };
 
-  const challenge = await Challenge.findById(submission.challengeId).select('companyId').lean();
+  const challenge = (await Challenge.findById(submission.challengeId)
+    .select('companyId assignedReviewers')
+    .lean()) as any;
   const company = req.user.role === 'company' ? await Company.findOne({ userId: req.user.id }).select('_id').lean() : null;
   const isOwnerCompany = Boolean(challenge && company && String(challenge.companyId) === String(company._id));
+  const isAssignedReviewer = Boolean(
+    Array.isArray(challenge?.assignedReviewers) &&
+      challenge.assignedReviewers.some((id: any) => String(id) === req.user?.id)
+  );
   const isSubmitter = String(submission.userId) === req.user.id;
 
   if (requireReviewer && !isOwnerCompany) {
     return { ok: false, status: 403, message: 'Only the challenge owner or an admin can perform this action' };
   }
-  if (!isOwnerCompany && !isSubmitter) {
+  if (!isOwnerCompany && !isAssignedReviewer && !isSubmitter) {
     return { ok: false, status: 403, message: 'You do not have permission to access this grading record' };
   }
 
@@ -168,7 +174,7 @@ export const gradeSubmission = async (req: AuthRequest, res: Response) => {
     );
 
     const io = req.app.get('io');
-    io?.of('/submissions').to(`challenge:${submission.challengeId}`).emit('grading_completed', {
+    io?.of('/submissions').to(`challenge:${submission.challengeId}:authorized`).emit('grading_completed', {
       submissionId: String(submission._id),
       aiScore: submission.aiScore,
       isAdvisory: true

@@ -109,29 +109,34 @@ export default function WorkspacePage(): JSX.Element {
     };
     const onComment = (comment: any) => {
       queryClient.setQueryData(['workspace', submissionId], (old: any) => {
-        if (!old) return old;
-        return { ...old, comments: [comment, ...old.comments] };
+        if (!old || !comment) return old;
+        const existing = Array.isArray(old.comments) ? old.comments : [];
+        if (comment._id && existing.some((c: any) => c._id === comment._id)) return old;
+        return { ...old, comments: [comment, ...existing] };
       });
     };
     const onActivity = (activity: any) => {
       queryClient.setQueryData(['workspace', submissionId], (old: any) => {
-        if (!old) return old;
-        return { ...old, activities: [activity, ...old.activities] };
+        if (!old || !activity) return old;
+        const existing = Array.isArray(old.activities) ? old.activities : [];
+        if (activity._id && existing.some((a: any) => a._id === activity._id)) return old;
+        return { ...old, activities: [activity, ...existing] };
       });
     };
-    const onTyping = (data: { userId: string }) => {
-      setTypingUsers((prev) => Array.from(new Set([...prev, data.userId])));
-    };
-    const onStopTyping = (data: { userId: string }) => {
-      setTypingUsers((prev) => prev.filter((id) => id !== data.userId));
+    const onWorkspaceTyping = (data: { userId: string; isTyping?: boolean }) => {
+      if (!data?.userId) return;
+      if (data.isTyping) {
+        setTypingUsers((prev) => Array.from(new Set([...prev, data.userId])));
+      } else {
+        setTypingUsers((prev) => prev.filter((id) => id !== data.userId));
+      }
     };
 
     socket.on('user_online', onOnline);
     socket.on('user_offline', onOffline);
     socket.on('workspace_comment', onComment);
     socket.on('workspace_activity', onActivity);
-    socket.on('user_typing', onTyping);
-    socket.on('user_stopped_typing', onStopTyping);
+    socket.on('workspace_user_typing', onWorkspaceTyping);
 
     return () => {
       socket.emit('leave_workspace', submissionId);
@@ -139,8 +144,7 @@ export default function WorkspacePage(): JSX.Element {
       socket.off('user_offline', onOffline);
       socket.off('workspace_comment', onComment);
       socket.off('workspace_activity', onActivity);
-      socket.off('user_typing', onTyping);
-      socket.off('user_stopped_typing', onStopTyping);
+      socket.off('workspace_user_typing', onWorkspaceTyping);
     };
   }, [socket, submissionId, queryClient]);
 

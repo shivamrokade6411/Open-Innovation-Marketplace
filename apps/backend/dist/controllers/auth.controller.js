@@ -7,6 +7,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.isEmailVerificationRequired = isEmailVerificationRequired;
 exports.register = register;
 exports.login = login;
 exports.logout = logout;
@@ -158,6 +159,13 @@ async function sendAuthEmail(to, subject, text) {
         return false;
     }
 }
+function isEmailVerificationRequired() {
+    if (process.env.REQUIRE_EMAIL_VERIFICATION === 'true')
+        return true;
+    if (process.env.REQUIRE_EMAIL_VERIFICATION === 'false')
+        return false;
+    return process.env.NODE_ENV === 'production' && (0, email_1.isEmailConfigured)();
+}
 async function register(req, res) {
     const payload = auth_validator_1.registerSchema.parse(req.body);
     const duplicate = await User_model_1.User.findOne({ email: payload.email }).lean();
@@ -166,13 +174,13 @@ async function register(req, res) {
     }
     const verifyToken = (0, jwt_utils_1.generateOpaqueToken)(32);
     const verificationTokenHash = (0, jwt_utils_1.hashToken)(verifyToken);
-    const isDev = process.env.NODE_ENV !== 'production';
+    const verificationRequired = isEmailVerificationRequired();
     const user = await User_model_1.User.create({
         name: payload.name,
         email: payload.email,
         passwordHash: payload.password,
         role: payload.role,
-        isVerified: isDev && !process.env.SMTP_HOST,
+        isVerified: !verificationRequired,
         isActive: true,
         verificationToken: verificationTokenHash,
         verificationTokenExpires: new Date(Date.now() + VERIFICATION_TTL_MS),
@@ -234,7 +242,8 @@ async function register(req, res) {
             : 'Registration successful.',
         data: {
             user: stripSensitiveUser(user.toObject(), profileObj?.toObject ? profileObj.toObject() : profileObj),
-            emailVerificationRequired: !user.isVerified
+            emailVerificationRequired: verificationRequired && !user.isVerified,
+            emailServiceConfigured: (0, email_1.isEmailConfigured)()
         }
     });
 }
@@ -251,7 +260,7 @@ async function login(req, res) {
     if (!user.isActive) {
         throw new errorHandler_middleware_1.AppError('Account is inactive. Please contact support.', 403, 'ACCOUNT_INACTIVE');
     }
-    if (!user.isVerified && process.env.NODE_ENV === 'production') {
+    if (!user.isVerified && isEmailVerificationRequired()) {
         throw new errorHandler_middleware_1.AppError('Email is not verified. Please verify your email before logging in.', 403, 'EMAIL_NOT_VERIFIED');
     }
     const tokens = createAuthTokens(String(user._id), user.role, user.email);

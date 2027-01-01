@@ -151,6 +151,35 @@ export async function createSubmission(req: Request, res: Response): Promise<voi
     }).catch(() => undefined);
   }
 
+  // Emit real-time events to authorized organizer/reviewer room and anonymized counts room
+  const io = req.app.get('io');
+  if (io) {
+    io.of('/submissions').to(`challenge:${challenge._id}:authorized`).emit('submission_received', {
+      challengeId: String(challenge._id),
+      submissionId: String(submission._id),
+      title: submission.title,
+      status: submission.status,
+      timestamp: new Date().toISOString()
+    });
+    const countsAgg = await Submission.aggregate([
+      { $match: { challengeId: challenge._id } },
+      { $group: { _id: '$status', count: { $sum: 1 } } }
+    ]).catch(() => []);
+    const byStatus: Record<string, number> = {};
+    for (const row of countsAgg) byStatus[String(row._id)] = row.count;
+    io.of('/submissions').to(`challenge:${challenge._id}:counts`).emit('live-count-update', {
+      challengeId: String(challenge._id),
+      counts: {
+        draft: byStatus.submitted ?? 0,
+        inReview: byStatus.underReview ?? 0,
+        prototypeTest: byStatus.shortlisted ?? 0,
+        accepted: byStatus.winner ?? 0,
+        rejected: byStatus.rejected ?? 0
+      },
+      timestamp: new Date().toISOString()
+    });
+  }
+
   // Only queue AI job if OpenAI is actually configured
   if (process.env.OPENAI_API_KEY?.trim()) {
     await aiProcessingQueue.add('analyze_submission', { submissionId: String(submission._id) }).catch(() => undefined);
@@ -287,7 +316,7 @@ export async function reviewSubmission(req: Request, res: Response): Promise<voi
   }).catch(() => undefined);
 
   const io = req.app.get('io');
-  io?.of('/submissions').to(`challenge:${submission.challengeId}`).emit('submission_updated', {
+  io?.of('/submissions').to(`challenge:${submission.challengeId}:authorized`).emit('submission_updated', {
     submissionId: String(submission._id),
     status: submission.status,
     score: submission.score
@@ -314,7 +343,7 @@ export async function shortlistSubmission(req: Request, res: Response): Promise<
   }).catch(() => undefined);
 
   const io = req.app.get('io');
-  io?.of('/submissions').to(`challenge:${submission.challengeId}`).emit('submission_updated', {
+  io?.of('/submissions').to(`challenge:${submission.challengeId}:authorized`).emit('submission_updated', {
     submissionId: String(submission._id),
     status: submission.status
   });
@@ -349,7 +378,7 @@ export async function selectWinner(req: Request, res: Response): Promise<void> {
   }).catch(() => undefined);
 
   const io = req.app.get('io');
-  io?.of('/submissions').to(`challenge:${submission.challengeId}`).emit('submission_updated', {
+  io?.of('/submissions').to(`challenge:${submission.challengeId}:authorized`).emit('submission_updated', {
     submissionId: String(submission._id),
     status: submission.status
   });

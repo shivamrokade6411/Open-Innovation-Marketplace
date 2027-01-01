@@ -10,7 +10,7 @@ import { User } from '../models/User.model';
 import { Company } from '../models/Company.model';
 import { Submission } from '../models/Submission.model';
 import { InnovatorProfile } from '../models/InnovatorProfile.model';
-import { sendTransactionalEmail } from '../config/email';
+import { isEmailConfigured, sendTransactionalEmail } from '../config/email';
 import { AppError, unauthorized, validationError } from '../middleware/errorHandler.middleware';
 import { generateAccessToken, generateOpaqueToken, generateRefreshToken, hashToken, verifyRefreshToken } from '../utils/jwt.utils';
 import { escapeRegex } from '../utils/security.utils';
@@ -166,6 +166,12 @@ async function sendAuthEmail(to: string, subject: string, text: string): Promise
   }
 }
 
+export function isEmailVerificationRequired(): boolean {
+  if (process.env.REQUIRE_EMAIL_VERIFICATION === 'true') return true;
+  if (process.env.REQUIRE_EMAIL_VERIFICATION === 'false') return false;
+  return process.env.NODE_ENV === 'production' && isEmailConfigured();
+}
+
 export async function register(req: Request, res: Response): Promise<void> {
   const payload = registerSchema.parse(req.body);
   const duplicate = await User.findOne({ email: payload.email }).lean();
@@ -175,14 +181,14 @@ export async function register(req: Request, res: Response): Promise<void> {
 
   const verifyToken = generateOpaqueToken(32);
   const verificationTokenHash = hashToken(verifyToken);
-  const isDev = process.env.NODE_ENV !== 'production';
+  const verificationRequired = isEmailVerificationRequired();
 
   const user = await User.create({
     name: payload.name,
     email: payload.email,
     passwordHash: payload.password,
     role: payload.role,
-    isVerified: isDev && !process.env.SMTP_HOST,
+    isVerified: !verificationRequired,
     isActive: true,
     verificationToken: verificationTokenHash,
     verificationTokenExpires: new Date(Date.now() + VERIFICATION_TTL_MS),
@@ -251,7 +257,8 @@ export async function register(req: Request, res: Response): Promise<void> {
       : 'Registration successful.',
     data: {
       user: stripSensitiveUser(user.toObject(), profileObj?.toObject ? profileObj.toObject() : profileObj),
-      emailVerificationRequired: !user.isVerified
+      emailVerificationRequired: verificationRequired && !user.isVerified,
+      emailServiceConfigured: isEmailConfigured()
     }
   });
 }
@@ -269,7 +276,7 @@ export async function login(req: Request, res: Response): Promise<void> {
   if (!user.isActive) {
     throw new AppError('Account is inactive. Please contact support.', 403, 'ACCOUNT_INACTIVE');
   }
-  if (!user.isVerified && process.env.NODE_ENV === 'production') {
+  if (!user.isVerified && isEmailVerificationRequired()) {
     throw new AppError('Email is not verified. Please verify your email before logging in.', 403, 'EMAIL_NOT_VERIFIED');
   }
 

@@ -126,7 +126,6 @@ export default function FeedbackPanel({
       setShowForm(false);
       setReplyingTo(null);
       fetchFeedback();
-      socket?.emit('feedback-added', { submissionId });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to submit feedback');
     } finally {

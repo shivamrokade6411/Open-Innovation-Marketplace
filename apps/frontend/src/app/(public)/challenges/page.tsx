@@ -10,7 +10,8 @@ import { useState, useEffect } from 'react';
 import { ChallengeCard } from '../../../components/challenges/ChallengeCard';
 import type { IChallenge } from '@oim/shared';
 import { Search, Filter, RefreshCw, Globe, Award, Loader2 } from 'lucide-react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useSocket } from '../../../hooks/useSocket';
 import { cn } from '../../../lib/utils';
 
 const SkeletonCard = () => (
@@ -109,6 +110,24 @@ export default function ChallengesPage(): JSX.Element {
     }, 300);
     return () => clearTimeout(handler);
   }, [debouncedSearch, selectedCategory, selectedDifficulties, remoteOnly, minPrize, sortBy, selectedStatus, selectedDeadline, industry, company, skill]);
+
+  const queryClient = useQueryClient();
+  const challengesSocket = useSocket('/challenges', true, false);
+
+  useEffect(() => {
+    if (!challengesSocket) return;
+    const refresh = () => {
+      void queryClient.invalidateQueries({ queryKey: ['challenges'] });
+    };
+    challengesSocket.on('challenge_published', refresh);
+    challengesSocket.on('challenge_updated', refresh);
+    challengesSocket.on('challenge_closed', refresh);
+    return () => {
+      challengesSocket.off('challenge_published', refresh);
+      challengesSocket.off('challenge_updated', refresh);
+      challengesSocket.off('challenge_closed', refresh);
+    };
+  }, [challengesSocket, queryClient]);
 
   const { data: responseData, isLoading, error } = useQuery<{ success: boolean; data: IChallenge[]; meta: { page: number; limit: number; total: number; hasMore: boolean } }>({
     queryKey: ['challenges', { debouncedSearch, selectedCategory, selectedDifficulties, remoteOnly, minPrize, sortBy, currentPage, selectedStatus, selectedDeadline, industry, company, skill }],

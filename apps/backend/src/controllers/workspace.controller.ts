@@ -16,6 +16,7 @@ import { SubmissionVersion } from '../models/SubmissionVersion.model';
 import { WorkspaceActivity } from '../models/WorkspaceActivity.model';
 import { AppError, forbidden, notFound, unauthorized, validationError } from '../middleware/errorHandler.middleware';
 import { uploadPDF, uploadVideo, uploadImage, uploadFile } from '../services/cloudinary.service';
+import { hasValidFileSignature } from '../utils/security.utils';
 
 const ALLOWED_TASK_STATUSES = ['todo', 'in-progress', 'done'];
 
@@ -41,14 +42,20 @@ async function authorizeWorkspaceAccess(submissionId: string, req: Request) {
   );
   const isAdmin = req.user.role === 'admin';
 
+  const challenge = (await Challenge.findById(submission.challengeId)
+    .select('companyId assignedReviewers')
+    .lean()) as any;
+  const isAssignedReviewer = Boolean(
+    Array.isArray(challenge?.assignedReviewers) &&
+      challenge.assignedReviewers.some((id: any) => String(id) === req.user?.userId)
+  );
   let isChallengeCompany = false;
-  if (!isSubmitter && !isTeamMember && !isAdmin && req.user.role === 'company') {
-    const challenge = await Challenge.findById(submission.challengeId).select('companyId').lean();
+  if (!isSubmitter && !isTeamMember && !isAdmin && !isAssignedReviewer && req.user.role === 'company') {
     const company = await Company.findOne({ userId: req.user.userId }).select('_id').lean();
     isChallengeCompany = Boolean(challenge && company && String(challenge.companyId) === String(company._id));
   }
 
-  if (!isSubmitter && !isTeamMember && !isAdmin && !isChallengeCompany) {
+  if (!isSubmitter && !isTeamMember && !isAdmin && !isAssignedReviewer && !isChallengeCompany) {
     throw forbidden('You do not have access to this workspace');
   }
 
@@ -247,15 +254,27 @@ export async function createVersion(req: Request, res: Response): Promise<void> 
   if (files && !Array.isArray(files)) {
     const filesMap = files as { [fieldname: string]: Express.Multer.File[] };
     if (filesMap.pdf?.[0]) {
+      if (!hasValidFileSignature(filesMap.pdf[0].buffer, filesMap.pdf[0].mimetype)) {
+        throw validationError('PDF file contents do not match declared MIME type');
+      }
       pdfUrl = await uploadPDF(filesMap.pdf[0].buffer, makeSafeUploadId(req.user!.userId, filesMap.pdf[0].originalname));
     }
     if (filesMap.video?.[0]) {
+      if (!hasValidFileSignature(filesMap.video[0].buffer, filesMap.video[0].mimetype)) {
+        throw validationError('Video file contents do not match declared MIME type');
+      }
       videoUrl = await uploadVideo(filesMap.video[0].buffer, makeSafeUploadId(req.user!.userId, filesMap.video[0].originalname));
     }
     if (filesMap.image?.[0]) {
+      if (!hasValidFileSignature(filesMap.image[0].buffer, filesMap.image[0].mimetype)) {
+        throw validationError('Image file contents do not match declared MIME type');
+      }
       imageUrl = await uploadImage(filesMap.image[0].buffer, makeSafeUploadId(req.user!.userId, filesMap.image[0].originalname));
     }
     if (filesMap.code?.[0]) {
+      if (!hasValidFileSignature(filesMap.code[0].buffer, filesMap.code[0].mimetype)) {
+        throw validationError('ZIP archive contents do not match declared MIME type');
+      }
       const uploaded = await uploadFile(filesMap.code[0].buffer, {
         folder: 'open-innovation-marketplace/code',
         publicId: makeSafeUploadId(req.user!.userId, filesMap.code[0].originalname),

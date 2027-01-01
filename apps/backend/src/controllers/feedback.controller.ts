@@ -8,22 +8,41 @@ import { Feedback } from '../models/Feedback.model';
 import { Submission } from '../models/Submission.model';
 import { Challenge } from '../models/Challenge.model';
 import { Company } from '../models/Company.model';
+import { createNotification } from '../services/notification.service';
 import type { AuthRequest } from '../types/express';
 
-async function canAccessSubmissionFeedback(submissionId: string, req: AuthRequest): Promise<{ allowed: boolean; isReviewer: boolean; submission?: any }> {
-  if (!req.user || !mongoose.isValidObjectId(submissionId)) return { allowed: false, isReviewer: false };
-  const submission = await Submission.findById(submissionId).select('userId challengeId').lean();
-  if (!submission) return { allowed: false, isReviewer: false };
-  if (req.user.role === 'admin') return { allowed: true, isReviewer: true, submission };
-  if (String(submission.userId) === req.user.id) return { allowed: true, isReviewer: false, submission };
-  if (req.user.role === 'company') {
-    const challenge = await Challenge.findById(submission.challengeId).select('companyId').lean();
-    const company = await Company.findOne({ userId: req.user.id }).select('_id').lean();
-    if (challenge && company && String(challenge.companyId) === String(company._id)) {
-      return { allowed: true, isReviewer: true, submission };
-    }
+async function canAccessSubmissionFeedback(
+  submissionId: string,
+  req: AuthRequest
+): Promise<{ allowed: boolean; isReviewer: boolean; isSubmitter: boolean; submission?: any }> {
+  if (!req.user || !mongoose.isValidObjectId(submissionId)) {
+    return { allowed: false, isReviewer: false, isSubmitter: false };
   }
-  return { allowed: false, isReviewer: false, submission };
+  const submission = await Submission.findById(submissionId).select('userId challengeId title').lean();
+  if (!submission) return { allowed: false, isReviewer: false, isSubmitter: false };
+  const isSubmitter = String(submission.userId) === req.user.id;
+  if (req.user.role === 'admin') {
+    return { allowed: true, isReviewer: true, isSubmitter, submission };
+  }
+
+  const challenge = (await Challenge.findById(submission.challengeId)
+    .select('companyId assignedReviewers')
+    .lean()) as any;
+  const isAssignedReviewer = Boolean(
+    Array.isArray(challenge?.assignedReviewers) &&
+      challenge.assignedReviewers.some((id: any) => String(id) === req.user?.id)
+  );
+  let isOwnerCompany = false;
+  if (req.user.role === 'company') {
+    const company = await Company.findOne({ userId: req.user.id }).select('_id').lean();
+    isOwnerCompany = Boolean(challenge && company && String(challenge.companyId) === String(company._id));
+  }
+
+  const isReviewer = isOwnerCompany || isAssignedReviewer;
+  if (isReviewer || isSubmitter) {
+    return { allowed: true, isReviewer, isSubmitter, submission };
+  }
+  return { allowed: false, isReviewer: false, isSubmitter: false, submission };
 }
 
 export const getFeedback = async (req: AuthRequest, res: Response) => {
@@ -78,6 +97,15 @@ export const createFeedback = async (req: AuthRequest, res: Response) => {
     }
 
     const { strengths, improvements, nextSteps, rating, comments, parentFeedbackId } = req.body ?? {};
+    // Only authorized reviewers/organizers/admins can submit top-level rated feedback.
+    // Submitters may only post threaded replies to existing feedback threads.
+    if (!parentFeedbackId && !access.isReviewer) {
+      return res.status(403).json({
+        success: false,
+        message: 'Only the challenge organizer, assigned reviewers, or admins can submit top-level evaluation feedback.'
+      });
+    }
+
     const numRating = Number(rating);
     if (!Number.isFinite(numRating) || numRating < 1 || numRating > 5) {
       return res.status(400).json({ success: false, message: 'Rating must be between 1 and 5' });
@@ -114,6 +142,24 @@ export const createFeedback = async (req: AuthRequest, res: Response) => {
     }
 
     const populated = await Feedback.findById(newFeedback._id).populate('mentorId', 'name avatar role').lean();
+
+    // Persist notification in MongoDB (and push live via /notifications namespace)
+    if (access.isReviewer && String(access.submission.userId) !== req.user.id) {
+      await createNotification(String(access.submission.userId), 'submission', {
+        title: parentFeedbackId ? 'New reply on your submission' : 'New reviewer feedback received',
+        body: `Feedback was posted on "${access.submission.title ?? 'your submission'}".`,
+        data: { submissionId, feedbackId: String(newFeedback._id) }
+      }).catch(() => undefined);
+    } else if (!access.isReviewer && parentFeedbackId) {
+      const parentDoc = (await Feedback.findById(parentFeedbackId).select('mentorId').lean()) as any;
+      if (parentDoc?.mentorId && String(parentDoc.mentorId) !== req.user.id) {
+        await createNotification(String(parentDoc.mentorId), 'submission', {
+          title: 'Student replied to feedback',
+          body: `A reply was added on "${access.submission.title ?? 'a submission'}".`,
+          data: { submissionId, feedbackId: String(newFeedback._id) }
+        }).catch(() => undefined);
+      }
+    }
 
     const io = req.app.get('io');
     io?.of('/feedback').to(`submission-${submissionId}`).emit('feedback-added', {

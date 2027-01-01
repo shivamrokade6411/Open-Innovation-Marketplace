@@ -7,7 +7,8 @@ import { ArrowLeft, Award, CheckCircle2, Clock, ExternalLink, Loader2, Pencil, S
 import toast from 'react-hot-toast';
 import { useSelector } from 'react-redux';
 import { api } from '../../../../services/api';
-import { selectCurrentUser } from '../../../../store/authSlice';
+import { useSocket } from '../../../../hooks/useSocket';
+import { selectCurrentUser, selectIsAuthenticated } from '../../../../store/authSlice';
 import { Badge } from '../../../../components/ui/Badge';
 import { Button } from '../../../../components/ui/Button';
 import { Card } from '../../../../components/ui/Card';
@@ -15,6 +16,9 @@ import { Card } from '../../../../components/ui/Card';
 export default function SubmissionDetailPage(): JSX.Element {
   const params = useParams() as { submissionId: string };
   const currentUser = useSelector(selectCurrentUser);
+  const isAuthenticated = useSelector(selectIsAuthenticated);
+  const feedbackSocket = useSocket('/feedback', Boolean(isAuthenticated && params.submissionId));
+  const notifSocket = useSocket('/notifications', isAuthenticated);
   const myId = currentUser?.id ?? currentUser?._id ?? '';
 
   const [submission, setSubmission] = useState<any>(null);
@@ -71,6 +75,36 @@ export default function SubmissionDetailPage(): JSX.Element {
   useEffect(() => {
     if (params.submissionId) void loadData();
   }, [params.submissionId]);
+
+  useEffect(() => {
+    if (!feedbackSocket || !params.submissionId) return;
+    feedbackSocket.emit('subscribe-submission', params.submissionId);
+    const onFeedback = (payload: { submissionId?: string }) => {
+      if (!payload?.submissionId || payload.submissionId === params.submissionId) {
+        void loadData();
+      }
+    };
+    feedbackSocket.on('feedback-added', onFeedback);
+    feedbackSocket.on('feedback-updated', onFeedback);
+    return () => {
+      feedbackSocket.emit('unsubscribe-submission', params.submissionId);
+      feedbackSocket.off('feedback-added', onFeedback);
+      feedbackSocket.off('feedback-updated', onFeedback);
+    };
+  }, [feedbackSocket, params.submissionId]);
+
+  useEffect(() => {
+    if (!notifSocket) return;
+    const onNotif = (notif: { data?: { submissionId?: string } }) => {
+      if (notif?.data?.submissionId === params.submissionId) {
+        void loadData();
+      }
+    };
+    notifSocket.on('new_notification', onNotif);
+    return () => {
+      notifSocket.off('new_notification', onNotif);
+    };
+  }, [notifSocket, params.submissionId]);
 
   const handleSaveEdit = async () => {
     setSaving(true);

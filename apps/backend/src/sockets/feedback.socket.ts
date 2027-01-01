@@ -24,10 +24,19 @@ export function registerFeedbackNamespace(io: Server): void {
         if (!submission) return;
 
         let allowed = role === 'admin' || String(submission.userId) === userId;
-        if (!allowed && role === 'company') {
-          const challenge = await Challenge.findById(submission.challengeId).select('companyId').lean();
-          const company = await Company.findOne({ userId }).select('_id').lean();
-          allowed = Boolean(challenge && company && String(challenge.companyId) === String(company._id));
+        if (!allowed) {
+          const challenge = (await Challenge.findById(submission.challengeId)
+            .select('companyId assignedReviewers')
+            .lean()) as any;
+          if (
+            Array.isArray(challenge?.assignedReviewers) &&
+            challenge.assignedReviewers.some((id: any) => String(id) === userId)
+          ) {
+            allowed = true;
+          } else if (role === 'company') {
+            const company = await Company.findOne({ userId }).select('_id').lean();
+            allowed = Boolean(challenge && company && String(challenge.companyId) === String(company._id));
+          }
         }
         if (allowed) {
           await socket.join(`submission-${submissionId}`);
