@@ -26,6 +26,8 @@ const Submission_model_1 = require("../models/Submission.model");
 const Company_model_1 = require("../models/Company.model");
 const User_model_1 = require("../models/User.model");
 const redis_1 = require("../config/redis");
+const notification_service_1 = require("../services/notification.service");
+const challenges_socket_1 = require("../sockets/challenges.socket");
 const errorHandler_middleware_1 = require("../middleware/errorHandler.middleware");
 const challenge_validator_1 = require("../validators/challenge.validator");
 const security_utils_1 = require("../utils/security.utils");
@@ -92,15 +94,23 @@ async function assignReviewers(req, res) {
     if (missing.length > 0) {
         throw (0, errorHandler_middleware_1.validationError)(`No active user account found for reviewer email(s): ${missing.join(', ')}`);
     }
-    challenge.assignedReviewers = users.map((u) => String(u._id));
+    const previousIds = new Set((challenge.assignedReviewers ?? []).map((id) => String(id)));
+    const nextIds = users.map((u) => String(u._id));
+    challenge.assignedReviewers = nextIds;
     await challenge.save();
     await invalidateChallengeCaches();
+    const newlyAssigned = nextIds.filter((id) => !previousIds.has(id));
+    await Promise.all(newlyAssigned.map((reviewerId) => (0, notification_service_1.createNotification)(reviewerId, 'challenge', {
+        title: 'Assigned as challenge reviewer',
+        body: `You have been assigned to review submissions for "${challenge.title}".`,
+        data: { challengeId: String(challenge._id), slug: challenge.slug }
+    }).catch(() => undefined)));
     res.status(200).json({
         success: true,
         message: 'Assigned reviewers updated',
         data: {
             challengeId: String(challenge._id),
-            reviewers: users.map((u) => ({ id: String(u._id), name: u.name, email: u.email, role: u.role }))
+            reviewers: users.map((u) => ({ id: String(u._id), _id: String(u._id), name: u.name, email: u.email, role: u.role }))
         }
     });
 }
@@ -276,6 +286,9 @@ async function createChallenge(req, res) {
     });
     await Company_model_1.Company.findByIdAndUpdate(company._id, { $inc: { totalChallenges: 1 } });
     await invalidateChallengeCaches();
+    if (challenge.status === 'active') {
+        (0, challenges_socket_1.emitChallengeEvent)(req.app.get('io'), 'challenge_published', challenge);
+    }
     res.status(201).json({ success: true, message: 'Challenge created', data: challenge.toObject() });
 }
 async function getChallenges(req, res) {
@@ -339,6 +352,7 @@ async function getChallengeById(req, res) {
             ]
         })
         .populate('companyId', 'companyName logo slug description industry size location website verificationStatus userId')
+        .populate('assignedReviewers', 'name email role')
         .lean();
     if (!challenge) {
         throw (0, errorHandler_middleware_1.notFound)('Challenge not found');
@@ -349,9 +363,12 @@ async function getChallengeById(req, res) {
     if ((challenge.status === 'draft' || challenge.status === 'cancelled') && !isOwner && !isAdmin) {
         throw (0, errorHandler_middleware_1.notFound)('Challenge not found');
     }
-    // Strip company owner userId before returning publicly
+    // Strip private fields before returning publicly
     if (populatedCompany && typeof populatedCompany === 'object' && 'userId' in populatedCompany) {
         delete populatedCompany.userId;
+    }
+    if (!isOwner && !isAdmin) {
+        delete challenge.assignedReviewers;
     }
     await Challenge_model_1.Challenge.findByIdAndUpdate(challenge._id, { $inc: { views: 1 } });
     res.status(200).json({ success: true, message: 'Challenge loaded', data: challenge });
@@ -381,6 +398,12 @@ async function updateChallenge(req, res) {
     challenge.set(update);
     await challenge.save();
     await invalidateChallengeCaches();
+    if (challenge.status === 'active') {
+        (0, challenges_socket_1.emitChallengeEvent)(req.app.get('io'), 'challenge_updated', challenge);
+    }
+    else if (challenge.status === 'review' || challenge.status === 'completed' || challenge.status === 'cancelled') {
+        (0, challenges_socket_1.emitChallengeEvent)(req.app.get('io'), 'challenge_closed', challenge);
+    }
     res.status(200).json({ success: true, message: 'Challenge updated', data: challenge.toObject() });
 }
 async function deleteChallenge(req, res) {
@@ -388,6 +411,7 @@ async function deleteChallenge(req, res) {
     challenge.status = 'cancelled';
     await challenge.save();
     await invalidateChallengeCaches();
+    (0, challenges_socket_1.emitChallengeEvent)(req.app.get('io'), 'challenge_closed', challenge);
     res.status(200).json({ success: true, message: 'Challenge closed/cancelled', data: null });
 }
 async function publishChallenge(req, res) {
@@ -395,6 +419,7 @@ async function publishChallenge(req, res) {
     challenge.status = 'active';
     await challenge.save();
     await invalidateChallengeCaches();
+    (0, challenges_socket_1.emitChallengeEvent)(req.app.get('io'), 'challenge_published', challenge);
     res.status(200).json({ success: true, message: 'Challenge published', data: challenge.toObject() });
 }
 async function closeChallenge(req, res) {
@@ -402,6 +427,7 @@ async function closeChallenge(req, res) {
     challenge.status = req.body?.status === 'completed' ? 'completed' : 'review';
     await challenge.save();
     await invalidateChallengeCaches();
+    (0, challenges_socket_1.emitChallengeEvent)(req.app.get('io'), 'challenge_closed', challenge);
     res.status(200).json({ success: true, message: 'Challenge closed', data: challenge.toObject() });
 }
 async function getChallengeSubmissions(req, res) {
@@ -451,7 +477,12 @@ async function getMyPostedChallenges(req, res) {
     const { page, limit, skip } = (0, security_utils_1.parsePagination)(req.query.page, req.query.limit, 20, 100);
     const [total, challenges] = await Promise.all([
         Challenge_model_1.Challenge.countDocuments({ companyId: company._id }),
-        Challenge_model_1.Challenge.find({ companyId: company._id }).sort({ createdAt: -1 }).skip(skip).limit(limit).lean()
+        Challenge_model_1.Challenge.find({ companyId: company._id })
+            .populate('assignedReviewers', 'name email role')
+            .sort({ createdAt: -1 })
+            .skip(skip)
+            .limit(limit)
+            .lean()
     ]);
     res.status(200).json({
         success: true,

@@ -6,8 +6,10 @@
 
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
+import { useEffect } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../../services/api';
+import { useSocket } from '../../../hooks/useSocket';
 import { useSelector } from 'react-redux';
 import type { RootState } from '../../../store';
 import Link from 'next/link';
@@ -34,6 +36,20 @@ const itemVariants = {
 
 export default function ParticipantDashboard(): JSX.Element {
   const authUser = useSelector((state: RootState) => state.auth.user);
+  const isAuthenticated = useSelector((state: RootState) => state.auth.isAuthenticated);
+  const queryClient = useQueryClient();
+  const notifSocket = useSocket('/notifications', isAuthenticated);
+
+  useEffect(() => {
+    if (!notifSocket) return;
+    const onNotif = () => {
+      void queryClient.invalidateQueries({ queryKey: ['participant-dashboard'] });
+    };
+    notifSocket.on('new_notification', onNotif);
+    return () => {
+      notifSocket.off('new_notification', onNotif);
+    };
+  }, [notifSocket, queryClient]);
 
   // Fetch Participant dashboard metrics
   const { data: response, isLoading, error } = useQuery({

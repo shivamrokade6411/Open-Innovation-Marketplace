@@ -157,6 +157,35 @@ async function createSubmission(req, res) {
             data: { submissionId: String(submission._id), challengeId: String(challenge._id) }
         }).catch(() => undefined);
     }
+    // Emit real-time events to authorized organizer/reviewer room and anonymized counts room
+    const io = req.app.get('io');
+    if (io) {
+        io.of('/submissions').to(`challenge:${challenge._id}:authorized`).emit('submission_received', {
+            challengeId: String(challenge._id),
+            submissionId: String(submission._id),
+            title: submission.title,
+            status: submission.status,
+            timestamp: new Date().toISOString()
+        });
+        const countsAgg = await Submission_model_1.Submission.aggregate([
+            { $match: { challengeId: challenge._id } },
+            { $group: { _id: '$status', count: { $sum: 1 } } }
+        ]).catch(() => []);
+        const byStatus = {};
+        for (const row of countsAgg)
+            byStatus[String(row._id)] = row.count;
+        io.of('/submissions').to(`challenge:${challenge._id}:counts`).emit('live-count-update', {
+            challengeId: String(challenge._id),
+            counts: {
+                draft: byStatus.submitted ?? 0,
+                inReview: byStatus.underReview ?? 0,
+                prototypeTest: byStatus.shortlisted ?? 0,
+                accepted: byStatus.winner ?? 0,
+                rejected: byStatus.rejected ?? 0
+            },
+            timestamp: new Date().toISOString()
+        });
+    }
     // Only queue AI job if OpenAI is actually configured
     if (process.env.OPENAI_API_KEY?.trim()) {
         await aiProcessingQueue_1.aiProcessingQueue.add('analyze_submission', { submissionId: String(submission._id) }).catch(() => undefined);

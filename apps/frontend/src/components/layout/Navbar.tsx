@@ -239,24 +239,18 @@ export function Navbar(): JSX.Element {
             </Link>
             {isAuthenticated && user && (
               <>
-                <Link href={getDashboardPath(user.role)} onClick={() => setMobileMenuOpen(false)} className="px-3 py-2.5 rounded-lg text-base font-medium text-slate-700 dark:text-slate-300">
-                  Dashboard
-                </Link>
-                <Link href="/reviews" onClick={() => setMobileMenuOpen(false)} className="px-3 py-2.5 rounded-lg text-base font-medium text-slate-700 dark:text-slate-300">
-                  Assigned Reviews
-                </Link>
-                <Link href="/notifications" onClick={() => setMobileMenuOpen(false)} className="px-3 py-2.5 rounded-lg text-base font-medium text-slate-700 dark:text-slate-300">
-                  Notifications {unreadCount > 0 ? `(${unreadCount})` : ''}
-                </Link>
-              </>
-            )}
-              <>
                 <div className="my-2 border-t border-slate-200 dark:border-white/5" />
                 <Link href="/profile" onClick={() => setMobileMenuOpen(false)} className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-base font-medium text-slate-700 dark:text-slate-300">
                   <User className="h-5 w-5 text-indigo-500" /> My Profile
                 </Link>
                 <Link href={getDashboardPath(user.role)} onClick={() => setMobileMenuOpen(false)} className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-base font-medium text-slate-700 dark:text-slate-300">
                   <LayoutDashboard className="h-5 w-5 text-blue-500" /> Dashboard
+                </Link>
+                <Link href="/reviews" onClick={() => setMobileMenuOpen(false)} className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-base font-medium text-slate-700 dark:text-slate-300">
+                  <User className="h-5 w-5 text-purple-500" /> Assigned Reviews
+                </Link>
+                <Link href="/notifications" onClick={() => setMobileMenuOpen(false)} className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-base font-medium text-slate-700 dark:text-slate-300">
+                  <Bell className="h-5 w-5 text-cyan-500" /> Notifications {unreadCount > 0 ? `(${unreadCount})` : ''}
                 </Link>
                 <Link href="/settings" onClick={() => setMobileMenuOpen(false)} className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-base font-medium text-slate-700 dark:text-slate-300">
                   <Settings className="h-5 w-5 text-slate-400" /> Settings

@@ -20,6 +20,7 @@ const chat_socket_1 = require("./sockets/chat.socket");
 const notification_socket_1 = require("./sockets/notification.socket");
 const submissions_socket_1 = require("./sockets/submissions.socket");
 const feedback_socket_1 = require("./sockets/feedback.socket");
+const challenges_socket_1 = require("./sockets/challenges.socket");
 const port = Number(process.env.PORT ?? 5000);
 const server = http_1.default.createServer(app_1.app);
 const io = new socket_io_1.Server(server, {
@@ -40,6 +41,7 @@ app_1.app.set('io', io);
 (0, notification_socket_1.registerNotificationNamespace)(io);
 (0, submissions_socket_1.registerSubmissionsNamespace)(io);
 (0, feedback_socket_1.registerFeedbackNamespace)(io);
+(0, challenges_socket_1.registerChallengesNamespace)(io);
 async function start() {
     await (0, database_1.connectDatabase)();
     await (0, redis_1.connectRedis)();

@@ -53,13 +53,25 @@ async function canAccessWorkspace(submissionId, userId, role) {
 function registerChatNamespace(io) {
     const namespace = io.of('/chat');
     namespace.use(socketAuth_1.authenticateSocket);
+    // Track active socket IDs per user to handle multiple browser tabs accurately
+    const localPresence = new Map();
     namespace.on('connection', (socket) => {
         const userId = String(socket.data.userId ?? '');
         const userRole = String(socket.data.user?.role ?? '');
-        if ((0, redis_1.isRedisAvailable)()) {
-            void (0, redis_1.getRedisClient)().set(`presence:${userId}`, socket.id, { EX: 3600 }).catch(() => undefined);
+        let tabSet = localPresence.get(userId);
+        const wasOffline = !tabSet || tabSet.size === 0;
+        if (!tabSet) {
+            tabSet = new Set();
+            localPresence.set(userId, tabSet);
         }
-        socket.broadcast.emit('user_online', { userId });
+        tabSet.add(socket.id);
+        if ((0, redis_1.isRedisAvailable)()) {
+            void (0, redis_1.getRedisClient)().sAdd(`presence:sockets:${userId}`, socket.id).catch(() => undefined);
+            void (0, redis_1.getRedisClient)().expire(`presence:sockets:${userId}`, 3600).catch(() => undefined);
+        }
+        if (wasOffline) {
+            socket.broadcast.emit('user_online', { userId });
+        }
         socket.on('join_conversation', async (conversationId) => {
             try {
                 if (await canAccessConversation(conversationId, userId)) {
@@ -144,18 +156,9 @@ function registerChatNamespace(io) {
                 });
             }
         });
-        socket.on('send_workspace_comment', (payload) => {
-            const room = `workspace:${payload?.submissionId}`;
-            if (socket.rooms.has(room)) {
-                namespace.to(room).emit('workspace_comment', payload.comment);
-            }
-        });
-        socket.on('send_workspace_activity', (payload) => {
-            const room = `workspace:${payload?.submissionId}`;
-            if (socket.rooms.has(room)) {
-                namespace.to(room).emit('workspace_activity', payload.activity);
-            }
-        });
+        // Note: Workspace comments and activities must be created via authenticated REST APIs
+        // (which persist to MongoDB first and then broadcast to the room). Direct unpersisted
+        // socket relays are intentionally disabled so MongoDB remains the single source of truth.
         socket.on('mark_read', async (conversationId) => {
             try {
                 if (!(await canAccessConversation(conversationId, userId)))
@@ -169,10 +172,17 @@ function registerChatNamespace(io) {
             }
         });
         socket.on('disconnect', () => {
-            if ((0, redis_1.isRedisAvailable)()) {
-                void (0, redis_1.getRedisClient)().del(`presence:${userId}`).catch(() => undefined);
+            const activeSet = localPresence.get(userId);
+            if (activeSet) {
+                activeSet.delete(socket.id);
+                if (activeSet.size === 0) {
+                    localPresence.delete(userId);
+                    socket.broadcast.emit('user_offline', { userId });
+                }
             }
-            socket.broadcast.emit('user_offline', { userId });
+            if ((0, redis_1.isRedisAvailable)()) {
+                void (0, redis_1.getRedisClient)().sRem(`presence:sockets:${userId}`, socket.id).catch(() => undefined);
+            }
         });
     });
 }
