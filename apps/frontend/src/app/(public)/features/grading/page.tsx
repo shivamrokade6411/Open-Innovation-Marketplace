@@ -301,7 +301,7 @@ export default function GradingFeaturePage(): JSX.Element {
   // If backend or DB not configured, display original Fallback template
   if (!isConfigured) {
     return (
-      <main className="min-h-screen bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 px-4 py-12 md:px-8 lg:px-16 text-white">
+      <main className="min-h-screen bg-gradient-to-b from-slate-50 dark:from-slate-950 via-slate-100 dark:via-slate-900 to-slate-50 dark:to-slate-950 px-4 py-12 md:px-8 lg:px-16 text-white">
         <Toaster position="top-right" />
         <div className="mb-12">
           <Link href="/" className="inline-flex items-center gap-2 text-purple-400 hover:text-purple-300 text-sm mb-4">
@@ -318,8 +318,8 @@ export default function GradingFeaturePage(): JSX.Element {
             <p className="mt-4 text-lg text-slate-400">Optional OpenAI-assisted feedback — human reviewers always determine final scores.</p>
           </div>
         </div>
-        <Card variant="glass" className="border-white/5 bg-[#121218] p-8 max-w-2xl">
-          <p className="text-slate-300">
+        <Card variant="glass" className="border-slate-200 dark:border-white/5 bg-white dark:bg-[#121218] p-8 max-w-2xl">
+          <p className="text-slate-600 dark:text-slate-300">
             Advisory AI feedback is currently unavailable because <code className="text-indigo-300">OPENAI_API_KEY</code> is not configured on the server. All official challenge scoring is performed by authorized human reviewers using the 100-point rubric.
           </p>
         </Card>
@@ -328,7 +328,7 @@ export default function GradingFeaturePage(): JSX.Element {
   }
 
   return (
-    <main className="min-h-screen bg-[#070e1b] text-white px-4 py-12 md:px-8 lg:px-16 relative">
+    <main className="min-h-screen bg-slate-50 dark:bg-[#070e1b] text-slate-900 dark:text-white px-4 py-12 md:px-8 lg:px-16 relative">
       <Toaster position="top-right" />
       
       {/* Background radial glow */}
@@ -340,7 +340,7 @@ export default function GradingFeaturePage(): JSX.Element {
       <div className="relative z-10 max-w-7xl mx-auto space-y-12">
         {/* Navigation Breadcrumb */}
         <div>
-          <Link href="/" className="inline-flex items-center gap-2 text-slate-400 hover:text-white transition text-sm">
+          <Link href="/" className="inline-flex items-center gap-2 text-slate-400 hover:text-slate-900 dark:hover:text-white transition text-sm">
             <ArrowLeft className="h-4 w-4" /> Back to Home
           </Link>
         </div>
@@ -352,7 +352,7 @@ export default function GradingFeaturePage(): JSX.Element {
               <Sparkles className="h-3.5 w-3.5 text-purple-400 animate-pulse" />
               <span className="text-2xs font-extrabold text-purple-300 uppercase tracking-widest">Active Platform Service</span>
             </div>
-            <h1 className="text-4xl md:text-5xl font-black tracking-tight bg-gradient-to-r from-white via-[#9d81ff] to-[#40e0d0] bg-clip-text text-transparent">
+            <h1 className="text-4xl md:text-5xl font-black tracking-tight bg-gradient-to-r from-slate-900 dark:from-white via-[#9d81ff] to-[#40e0d0] bg-clip-text text-transparent">
               Automated AI Grading
             </h1>
             <p className="mt-2 text-slate-400 max-w-2xl font-light text-sm md:text-base">
@@ -361,7 +361,7 @@ export default function GradingFeaturePage(): JSX.Element {
           </div>
 
           {/* Tab switches */}
-          <div className="flex bg-[#0d1627] border border-white/5 rounded-xl p-1 shrink-0">
+          <div className="flex bg-[#0d1627] border border-slate-200 dark:border-white/5 rounded-xl p-1 shrink-0">
             <button
               onClick={() => setActiveTab('sandbox')}
               className={`flex items-center gap-2 px-4 py-2 text-xs font-bold rounded-lg transition ${
@@ -396,8 +396,8 @@ export default function GradingFeaturePage(): JSX.Element {
         {activeTab === 'sandbox' && (
           <div className="grid grid-cols-1 lg:grid-cols-[420px_1fr] gap-8 items-start">
             {/* Input Form Column */}
-            <Card variant="glass" className="border-white/5 bg-[#0b1424]/80 p-6 space-y-6">
-              <h3 className="text-lg font-bold text-white flex items-center gap-2 border-b border-white/5 pb-3">
+            <Card variant="glass" className="border-slate-200 dark:border-white/5 bg-[#0b1424]/80 p-6 space-y-6">
+              <h3 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2 border-b border-slate-200 dark:border-white/5 pb-3">
                 <BookOpen className="h-5 w-5 text-purple-400" />
                 Select Workspace
               </h3>
@@ -409,7 +409,7 @@ export default function GradingFeaturePage(): JSX.Element {
                   <select
                     value={selectedChallengeId}
                     onChange={(e) => setSelectedChallengeId(e.target.value)}
-                    className="w-full bg-[#0d1627] border border-white/10 rounded-xl px-4 py-3 text-xs text-white focus:outline-none focus:border-purple-500 transition cursor-pointer"
+                    className="w-full bg-[#0d1627] border border-slate-200 dark:border-white/10 rounded-xl px-4 py-3 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-purple-500 transition cursor-pointer"
                   >
                     {challenges.map((c) => (
                       <option key={c._id} value={c._id}>
@@ -423,12 +423,12 @@ export default function GradingFeaturePage(): JSX.Element {
                 {/* Mode Selector */}
                 <div className="space-y-2">
                   <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider block">Submission Type</label>
-                  <div className="grid grid-cols-2 gap-2 bg-[#0d1627] border border-white/5 rounded-xl p-1">
+                  <div className="grid grid-cols-2 gap-2 bg-[#0d1627] border border-slate-200 dark:border-white/5 rounded-xl p-1">
                     <button
                       type="button"
                       onClick={() => setEvalMode('snippet')}
                       className={`py-2 text-2xs font-extrabold rounded-lg transition ${
-                        evalMode === 'snippet' ? 'bg-white/10 text-white border border-white/5' : 'text-slate-400 hover:text-white'
+                        evalMode === 'snippet' ? 'bg-white/10 text-slate-900 dark:text-white border border-white/5' : 'text-slate-400 hover:text-white'
                       }`}
                     >
                       Paste Code Snippet
@@ -437,7 +437,7 @@ export default function GradingFeaturePage(): JSX.Element {
                       type="button"
                       onClick={() => setEvalMode('repo')}
                       className={`py-2 text-2xs font-extrabold rounded-lg transition ${
-                        evalMode === 'repo' ? 'bg-white/10 text-white border border-white/5' : 'text-slate-400 hover:text-white'
+                        evalMode === 'repo' ? 'bg-white/10 text-slate-900 dark:text-white border border-white/5' : 'text-slate-400 hover:text-white'
                       }`}
                     >
                       GitHub Repository
@@ -453,7 +453,7 @@ export default function GradingFeaturePage(): JSX.Element {
                       value={codeSnippet}
                       onChange={(e) => setCodeSnippet(e.target.value)}
                       placeholder="Paste your javascript, typescript or python code here..."
-                      className="w-full h-48 bg-[#070e1b] border border-white/10 rounded-xl p-4 text-xs font-mono text-slate-200 focus:outline-none focus:border-purple-500 transition resize-none"
+                      className="w-full h-48 bg-slate-50 dark:bg-[#070e1b] border border-slate-200 dark:border-white/10 rounded-xl p-4 text-xs font-mono text-slate-800 dark:text-slate-200 focus:outline-none focus:border-purple-500 transition resize-none"
                     />
                   </div>
                 )}
@@ -468,7 +468,7 @@ export default function GradingFeaturePage(): JSX.Element {
                         value={githubUrl}
                         onChange={(e) => setGithubUrl(e.target.value)}
                         placeholder="https://github.com/innovator/repository"
-                        className="w-full bg-[#070e1b] border border-white/10 rounded-xl pl-10 pr-4 py-3 text-xs text-slate-200 focus:outline-none focus:border-purple-500 transition"
+                        className="w-full bg-slate-50 dark:bg-[#070e1b] border border-slate-200 dark:border-white/10 rounded-xl pl-10 pr-4 py-3 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:border-purple-500 transition"
                       />
                       <GithubIcon className="h-4 w-4 text-slate-500 absolute left-3.5 top-3.5" />
                     </div>
@@ -489,13 +489,13 @@ export default function GradingFeaturePage(): JSX.Element {
             {/* Evaluation Loader or Results Screen */}
             <div className="space-y-6">
               {isEvaluating && (
-                <Card variant="glass" className="border-white/5 bg-[#0b1424]/80 p-12 flex flex-col items-center justify-center text-center space-y-6 min-h-[450px]">
+                <Card variant="glass" className="border-slate-200 dark:border-white/5 bg-[#0b1424]/80 p-12 flex flex-col items-center justify-center text-center space-y-6 min-h-[450px]">
                   <div className="relative">
                     <div className="h-16 w-16 rounded-full border-2 border-purple-500/20 border-t-purple-500 animate-spin" />
                     <Sparkles className="h-6 w-6 text-purple-400 absolute top-5 left-5 animate-pulse" />
                   </div>
                   <div className="space-y-2 max-w-md">
-                    <h4 className="text-lg font-bold text-white">Evaluating Source Integrity</h4>
+                    <h4 className="text-lg font-bold text-slate-900 dark:text-white">Evaluating Source Integrity</h4>
                     <p className="text-xs text-slate-400 font-light leading-relaxed">
                       Please hold on. The LLM engine is scoring quality standards, checking safety overrides, and tracking similarity vectors.
                     </p>
@@ -507,9 +507,9 @@ export default function GradingFeaturePage(): JSX.Element {
               )}
 
               {!isEvaluating && !sandboxResult && (
-                <div className="border border-dashed border-white/10 rounded-2xl p-16 flex flex-col items-center justify-center text-center text-slate-500 min-h-[450px] bg-[#0b1424]/20">
+                <div className="border border-dashed border-slate-200 dark:border-white/10 rounded-2xl p-16 flex flex-col items-center justify-center text-center text-slate-500 min-h-[450px] bg-[#0b1424]/20">
                   <Code className="h-12 w-12 text-slate-600 mb-4" />
-                  <h4 className="text-sm font-semibold text-white mb-1">Sandbox Awaiting Code Input</h4>
+                  <h4 className="text-sm font-semibold text-slate-900 dark:text-white mb-1">Sandbox Awaiting Code Input</h4>
                   <p className="text-xs text-slate-500 max-w-xs font-light">
                     Supply a pasted script snippet or a repository URL on the left panel to trigger the AI analysis pipeline.
                   </p>
@@ -519,12 +519,12 @@ export default function GradingFeaturePage(): JSX.Element {
               {!isEvaluating && sandboxResult && (
                 <div className="space-y-6">
                   {/* Results Header Card */}
-                  <Card variant="glass" className="border-white/5 bg-[#0b1424]/80 p-6 flex flex-col md:flex-row items-center justify-between gap-6">
+                  <Card variant="glass" className="border-slate-200 dark:border-white/5 bg-[#0b1424]/80 p-6 flex flex-col md:flex-row items-center justify-between gap-6">
                     <div className="space-y-2">
                       <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-2xs font-extrabold uppercase">
                         Analysis Success
                       </div>
-                      <h3 className="text-2xl font-black text-white">Grading Report Card</h3>
+                      <h3 className="text-2xl font-black text-slate-900 dark:text-white">Grading Report Card</h3>
                       <p className="text-xs text-slate-400 font-light">{sandboxResult.summary}</p>
                     </div>
 
@@ -546,7 +546,7 @@ export default function GradingFeaturePage(): JSX.Element {
                         />
                       </svg>
                       <div className="absolute flex flex-col items-center text-center">
-                        <span className="text-3xl font-black text-white">{sandboxResult.overallScore}</span>
+                        <span className="text-3xl font-black text-slate-900 dark:text-white">{sandboxResult.overallScore}</span>
                         <span className="text-3xs text-slate-500 font-semibold uppercase tracking-wider">Overall</span>
                       </div>
                     </div>
@@ -560,13 +560,13 @@ export default function GradingFeaturePage(): JSX.Element {
                       { label: 'Security Score', score: sandboxResult.securityScore, icon: Shield, color: 'bg-emerald-500' },
                       { label: 'Innovation', score: sandboxResult.innovationScore, icon: Zap, color: 'bg-pink-500' }
                     ].map((item, index) => (
-                      <Card key={index} className="border-white/5 bg-[#0b1424]/80 p-4 text-center space-y-2 flex flex-col items-center">
-                        <div className="h-8 w-8 rounded-lg bg-white/5 flex items-center justify-center text-slate-400">
+                      <Card key={index} className="border-slate-200 dark:border-white/5 bg-[#0b1424]/80 p-4 text-center space-y-2 flex flex-col items-center">
+                        <div className="h-8 w-8 rounded-lg bg-slate-100/80 dark:bg-white/5 flex items-center justify-center text-slate-400">
                           <item.icon className="h-4.5 w-4.5" />
                         </div>
                         <span className="text-3xs text-slate-400 font-bold uppercase tracking-wider block">{item.label}</span>
-                        <span className="text-2xl font-black text-white block">{item.score}</span>
-                        <div className="w-full h-1 bg-slate-800 rounded-full overflow-hidden">
+                        <span className="text-2xl font-black text-slate-900 dark:text-white block">{item.score}</span>
+                        <div className="w-full h-1 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
                           <div className={`h-full ${item.color}`} style={{ width: `${item.score}%` }} />
                         </div>
                       </Card>
@@ -574,9 +574,9 @@ export default function GradingFeaturePage(): JSX.Element {
                   </div>
 
                   {/* Plagiarism Similarity Match Report */}
-                  <Card variant="glass" className="border-white/5 bg-[#0b1424]/80 p-6 space-y-4">
-                    <div className="flex justify-between items-center border-b border-white/5 pb-3">
-                      <h4 className="text-sm font-bold text-white flex items-center gap-2">
+                  <Card variant="glass" className="border-slate-200 dark:border-white/5 bg-[#0b1424]/80 p-6 space-y-4">
+                    <div className="flex justify-between items-center border-b border-slate-200 dark:border-white/5 pb-3">
+                      <h4 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
                         <AlertTriangle className="h-4 w-4 text-purple-400" />
                         Similarity & Plagiarism Checks
                       </h4>
@@ -587,8 +587,8 @@ export default function GradingFeaturePage(): JSX.Element {
 
                     <div className="space-y-3">
                       {sandboxResult.plagiarismMatches.map((m, i) => (
-                        <div key={i} className="flex justify-between items-center p-3 bg-white/5 border border-white/5 rounded-xl">
-                          <span className="text-xs text-slate-300 font-mono truncate max-w-lg">{m.source}</span>
+                        <div key={i} className="flex justify-between items-center p-3 bg-slate-100/80 dark:bg-white/5 border border-slate-200 dark:border-white/5 rounded-xl">
+                          <span className="text-xs text-slate-600 dark:text-slate-300 font-mono truncate max-w-lg">{m.source}</span>
                           <div className="flex items-center gap-3">
                             <span className="text-[10px] text-slate-500 uppercase tracking-widest font-extrabold">{m.matchType}</span>
                             <Badge variant={m.similarity > 30 ? 'danger' : m.similarity > 15 ? 'warning' : 'gray'}>
@@ -606,11 +606,11 @@ export default function GradingFeaturePage(): JSX.Element {
                   {/* Recommendations, Strengths, Vulnerabilities expandable comments */}
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                     {/* Strengths */}
-                    <Card className="border-emerald-500/10 bg-[#0d1c23]/40 p-4 space-y-3">
+                    <Card className="border-emerald-500/20 bg-emerald-50/70 dark:border-emerald-500/10 dark:bg-[#0d1c23]/40 p-4 space-y-3">
                       <h4 className="text-xs font-bold text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
                         <CheckCircle className="h-4 w-4" /> Key Strengths
                       </h4>
-                      <ul className="space-y-2 text-xs text-slate-300 leading-relaxed font-light">
+                      <ul className="space-y-2 text-xs text-slate-600 dark:text-slate-300 leading-relaxed font-light">
                         {sandboxResult.strengths.map((s, i) => (
                           <li key={i} className="flex gap-2">
                             <span className="text-emerald-400 font-bold">✓</span>
@@ -625,7 +625,7 @@ export default function GradingFeaturePage(): JSX.Element {
                       <h4 className="text-xs font-bold text-red-400 uppercase tracking-wider flex items-center gap-1.5">
                         <AlertTriangle className="h-4 w-4" /> Vulnerabilities
                       </h4>
-                      <ul className="space-y-2 text-xs text-slate-300 leading-relaxed font-light">
+                      <ul className="space-y-2 text-xs text-slate-600 dark:text-slate-300 leading-relaxed font-light">
                         {sandboxResult.vulnerabilities.map((v, i) => (
                           <li key={i} className="flex gap-2">
                             <span className="text-red-400 font-bold">⚠</span>
@@ -639,11 +639,11 @@ export default function GradingFeaturePage(): JSX.Element {
                     </Card>
 
                     {/* Recommendations */}
-                    <Card className="border-blue-500/10 bg-[#0d162a]/40 p-4 space-y-3">
+                    <Card className="border-blue-500/20 bg-blue-50/70 dark:border-blue-500/10 dark:bg-[#0d162a]/40 p-4 space-y-3">
                       <h4 className="text-xs font-bold text-blue-400 uppercase tracking-wider flex items-center gap-1.5">
                         <Lightbulb className="h-4 w-4" /> Next Steps
                       </h4>
-                      <ul className="space-y-2 text-xs text-slate-300 leading-relaxed font-light">
+                      <ul className="space-y-2 text-xs text-slate-600 dark:text-slate-300 leading-relaxed font-light">
                         {sandboxResult.recommendations.map((r, i) => (
                           <li key={i} className="flex gap-2">
                             <span className="text-blue-400 font-bold">{i + 1}.</span>
@@ -661,10 +661,10 @@ export default function GradingFeaturePage(): JSX.Element {
 
         {/* Tab content: Organizer Dashboard */}
         {activeTab === 'dashboard' && isOrganizer && (
-          <Card variant="glass" className="border-white/5 bg-[#0b1424]/80 p-6 space-y-6">
-            <div className="flex justify-between items-center border-b border-white/5 pb-4">
+          <Card variant="glass" className="border-slate-200 dark:border-white/5 bg-[#0b1424]/80 p-6 space-y-6">
+            <div className="flex justify-between items-center border-b border-slate-200 dark:border-white/5 pb-4">
               <div>
-                <h3 className="text-lg font-bold text-white">Organizer Evaluation Board</h3>
+                <h3 className="text-lg font-bold text-slate-900 dark:text-white">Organizer Evaluation Board</h3>
                 <p className="text-xs text-slate-400 mt-1">Grade hacker solutions, adjust manual scores, and monitor AI analytics ranking.</p>
               </div>
               <Button
@@ -672,7 +672,7 @@ export default function GradingFeaturePage(): JSX.Element {
                 size="sm"
                 onClick={fetchSubmissions}
                 disabled={dashboardLoading}
-                className="text-xs text-slate-300 border-white/10 hover:bg-white/5"
+                className="text-xs text-slate-600 dark:text-slate-300 border-slate-200 dark:border-white/10 hover:bg-slate-100 dark:hover:bg-white/5"
               >
                 <RefreshCw className={`h-3 w-3 mr-1.5 ${dashboardLoading ? 'animate-spin' : ''}`} />
                 Reload
@@ -685,8 +685,8 @@ export default function GradingFeaturePage(): JSX.Element {
               </div>
             ) : (
               <div className="overflow-x-auto w-full">
-                <table className="w-full text-left text-xs text-slate-300">
-                  <thead className="bg-[#070e1b] text-2xs font-extrabold uppercase tracking-wider text-slate-400">
+                <table className="w-full text-left text-xs text-slate-600 dark:text-slate-300">
+                  <thead className="bg-slate-50 dark:bg-[#070e1b] text-2xs font-extrabold uppercase tracking-wider text-slate-400">
                     <tr>
                       <th className="px-4 py-3 rounded-l-xl">Rank</th>
                       <th className="px-4 py-3">Participant</th>
@@ -697,7 +697,7 @@ export default function GradingFeaturePage(): JSX.Element {
                       <th className="px-4 py-3 rounded-r-xl text-center">Score Control</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-white/5">
+                  <tbody className="divide-y divide-slate-200 dark:divide-white/5">
                     {submissions.map((sub, index) => {
                       const isExpanded = selectedSubmissionId === sub._id;
                       const isLoadingDetails = loadingResultId === sub._id;
@@ -705,19 +705,19 @@ export default function GradingFeaturePage(): JSX.Element {
 
                       return (
                         <>
-                          <tr key={sub._id} className="hover:bg-white/5 transition-colors border-b border-white/5">
+                          <tr key={sub._id} className="hover:bg-slate-100 dark:hover:bg-white/5 transition-colors border-b border-slate-200 dark:border-white/5">
                             {/* Rank */}
-                            <td className="px-4 py-4 font-bold text-white">
+                            <td className="px-4 py-4 font-bold text-slate-900 dark:text-white">
                               <span className="flex items-center gap-1">
                                 {index === 0 && <Award className="h-4 w-4 text-yellow-400" />}
-                                {index === 1 && <Award className="h-4 w-4 text-slate-300" />}
+                                {index === 1 && <Award className="h-4 w-4 text-slate-600 dark:text-slate-300" />}
                                 {index === 2 && <Award className="h-4 w-4 text-amber-700" />}
                                 {index + 1}
                               </span>
                             </td>
 
                             {/* Participant Name & Title */}
-                            <td className="px-4 py-4 font-medium text-white">
+                            <td className="px-4 py-4 font-medium text-slate-900 dark:text-white">
                               <div>{sub.userId?.name || 'Unknown Hacker'}</div>
                               <div className="text-3xs text-slate-500 font-mono mt-0.5">{sub.title}</div>
                             </td>
@@ -765,7 +765,7 @@ export default function GradingFeaturePage(): JSX.Element {
                                       [sub._id]: Number(e.target.value)
                                     });
                                   }}
-                                  className="w-12 bg-[#070e1b] border border-white/10 rounded px-2 py-1 text-center font-bold text-white text-2xs focus:outline-none"
+                                  className="w-12 bg-slate-50 dark:bg-[#070e1b] border border-slate-200 dark:border-white/10 rounded px-2 py-1 text-center font-bold text-slate-900 dark:text-white text-2xs focus:outline-none"
                                 />
                                 <Button
                                   variant="ghost"
@@ -791,21 +791,21 @@ export default function GradingFeaturePage(): JSX.Element {
 
                           {/* Expanded Details Sub-Row */}
                           {isExpanded && expandedSubmissionResult && (
-                            <tr key={`${sub._id}-details`} className="bg-white/[0.02]">
+                            <tr key={`${sub._id}-details`} className="bg-slate-50/70 dark:bg-white/[0.02]">
                               <td colSpan={7} className="p-6">
                                 <div className="space-y-6">
-                                  <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 border-b border-white/5 pb-4">
+                                  <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 border-b border-slate-200 dark:border-white/5 pb-4">
                                     <div>
-                                      <h4 className="text-sm font-bold text-white">Detailed Evaluation for {sub.userId?.name}</h4>
+                                      <h4 className="text-sm font-bold text-slate-900 dark:text-white">Detailed Evaluation for {sub.userId?.name}</h4>
                                       <p className="text-3xs text-slate-400 font-mono mt-0.5">Model evaluated: {expandedSubmissionResult.model} • Time: {(expandedSubmissionResult.processingTime / 1000).toFixed(2)}s</p>
                                     </div>
                                     <div className="flex gap-4">
                                       <div className="text-center">
-                                        <div className="text-lg font-black text-white">{expandedSubmissionResult.overallScore}</div>
+                                        <div className="text-lg font-black text-slate-900 dark:text-white">{expandedSubmissionResult.overallScore}</div>
                                         <div className="text-[10px] text-slate-500 uppercase tracking-widest font-extrabold">Overall AI</div>
                                       </div>
                                       <div className="text-center">
-                                        <div className="text-lg font-black text-white">{expandedSubmissionResult.plagiarismScore}%</div>
+                                        <div className="text-lg font-black text-slate-900 dark:text-white">{expandedSubmissionResult.plagiarismScore}%</div>
                                         <div className="text-[10px] text-slate-500 uppercase tracking-widest font-extrabold">Similarity</div>
                                       </div>
                                     </div>
@@ -819,11 +819,11 @@ export default function GradingFeaturePage(): JSX.Element {
                                       { label: 'Security', val: expandedSubmissionResult.securityScore, col: 'bg-emerald-500' },
                                       { label: 'Innovation', val: expandedSubmissionResult.innovationScore, col: 'bg-pink-500' }
                                     ].map((sc, i) => (
-                                      <div key={i} className="p-3 bg-[#070e1b] rounded-xl border border-white/5 flex flex-col justify-between h-20">
+                                      <div key={i} className="p-3 bg-slate-50 dark:bg-[#070e1b] rounded-xl border border-slate-200 dark:border-white/5 flex flex-col justify-between h-20">
                                         <span className="text-3xs text-slate-400 uppercase tracking-wider font-extrabold">{sc.label}</span>
                                         <div className="flex items-center justify-between">
-                                          <span className="text-lg font-black text-white">{sc.val}</span>
-                                          <div className="w-12 h-1 bg-slate-800 rounded-full overflow-hidden">
+                                          <span className="text-lg font-black text-slate-900 dark:text-white">{sc.val}</span>
+                                          <div className="w-12 h-1 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
                                             <div className={`h-full ${sc.col}`} style={{ width: `${sc.val}%` }} />
                                           </div>
                                         </div>
@@ -839,7 +839,7 @@ export default function GradingFeaturePage(): JSX.Element {
                                         <h5 className="text-2xs font-extrabold text-emerald-400 uppercase tracking-widest flex items-center gap-1.5">
                                           <CheckCircle className="h-3.5 w-3.5" /> Strengths
                                         </h5>
-                                        <ul className="list-disc list-inside text-xs text-slate-300 space-y-1 font-light">
+                                        <ul className="list-disc list-inside text-xs text-slate-600 dark:text-slate-300 space-y-1 font-light">
                                           {expandedSubmissionResult.strengths.map((str, idx) => (
                                             <li key={idx}>{str}</li>
                                           ))}
@@ -849,7 +849,7 @@ export default function GradingFeaturePage(): JSX.Element {
                                         <h5 className="text-2xs font-extrabold text-red-400 uppercase tracking-widest flex items-center gap-1.5">
                                           <AlertTriangle className="h-3.5 w-3.5" /> Vulnerabilities
                                         </h5>
-                                        <ul className="list-disc list-inside text-xs text-slate-300 space-y-1 font-light">
+                                        <ul className="list-disc list-inside text-xs text-slate-600 dark:text-slate-300 space-y-1 font-light">
                                           {expandedSubmissionResult.vulnerabilities.map((vul, idx) => (
                                             <li key={idx}>{vul}</li>
                                           ))}
@@ -866,7 +866,7 @@ export default function GradingFeaturePage(): JSX.Element {
                                         <h5 className="text-2xs font-extrabold text-blue-400 uppercase tracking-widest flex items-center gap-1.5">
                                           <Lightbulb className="h-3.5 w-3.5" /> Recommendations
                                         </h5>
-                                        <ul className="list-decimal list-inside text-xs text-slate-300 space-y-1 font-light">
+                                        <ul className="list-decimal list-inside text-xs text-slate-600 dark:text-slate-300 space-y-1 font-light">
                                           {expandedSubmissionResult.recommendations.map((rec, idx) => (
                                             <li key={idx}>{rec}</li>
                                           ))}
@@ -880,7 +880,7 @@ export default function GradingFeaturePage(): JSX.Element {
                                         <div className="space-y-1.5">
                                           {expandedSubmissionResult.plagiarismMatches.map((m, idx) => (
                                             <div key={idx} className="flex justify-between items-center text-xs p-1">
-                                              <span className="truncate max-w-[240px] text-slate-300">{m.source}</span>
+                                              <span className="truncate max-w-[240px] text-slate-600 dark:text-slate-300">{m.source}</span>
                                               <Badge variant={m.similarity > 30 ? 'danger' : 'gray'}>{m.similarity}%</Badge>
                                             </div>
                                           ))}

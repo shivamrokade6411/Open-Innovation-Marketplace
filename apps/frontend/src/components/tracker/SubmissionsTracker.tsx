@@ -202,7 +202,7 @@ export function SubmissionsTracker({ challengeId, autoRefresh = true }: TrackerP
                   onClick={() => setSelectedSubmission(submission)}
                   className="cursor-pointer"
                 >
-                  <div className="rounded-lg border border-slate-700/50 bg-slate-900/30 p-4 hover:border-slate-600 transition">
+                  <div className="rounded-lg border border-slate-200 bg-white dark:border-slate-700/50 dark:bg-slate-900/30 p-4 hover:border-slate-300 dark:hover:border-slate-600 transition">
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex-1">
                         <div className="flex items-center gap-2 mb-1">
@@ -292,7 +292,7 @@ function SubmissionDetailModal({ submission, onClose }: SubmissionDetailModalPro
         animate={{ opacity: 1, scale: 1 }}
         exit={{ opacity: 0, scale: 0.95 }}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-2xl rounded-2xl bg-slate-950 p-6 border border-slate-800"
+        className="w-full max-w-2xl rounded-2xl bg-slate-50 dark:bg-slate-950 p-6 border border-slate-200 dark:border-slate-800"
       >
         <div className="flex items-start justify-between mb-4">
           <div>
@@ -301,7 +301,7 @@ function SubmissionDetailModal({ submission, onClose }: SubmissionDetailModalPro
               by {submission.userId.name}
             </p>
           </div>
-          <button onClick={onClose} className="text-2xl text-slate-400 hover:text-white">
+          <button onClick={onClose} className="text-2xl text-slate-400 hover:text-slate-900 dark:hover:text-white">
             ✕
           </button>
         </div>
@@ -333,7 +333,7 @@ function SubmissionDetailModal({ submission, onClose }: SubmissionDetailModalPro
                 href={submission.githubUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 px-4 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-sm font-medium text-white"
+                className="inline-flex items-center gap-1 px-4 py-2 rounded-lg bg-slate-100 dark:bg-slate-700 hover:bg-slate-600 text-sm font-medium text-slate-900 dark:text-white"
               >
                 GitHub <ExternalLink className="h-4 w-4" />
               </a>

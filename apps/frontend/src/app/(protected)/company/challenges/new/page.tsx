@@ -148,10 +148,10 @@ export default function NewChallengeWizard(): JSX.Element {
   ];
 
   return (
-    <div className="min-h-screen bg-slate-950 text-white px-6 py-12 md:px-12 lg:px-24">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white px-6 py-12 md:px-12 lg:px-24">
       {/* Wizard Header Progress Tracker */}
-      <div className="mb-12 border-b border-white/5 pb-8">
-        <h1 className="text-3xl font-black tracking-tight text-white mb-6">Create New Challenge</h1>
+      <div className="mb-12 border-b border-slate-200 dark:border-white/5 pb-8">
+        <h1 className="text-3xl font-black tracking-tight text-slate-900 dark:text-white mb-6">Create New Challenge</h1>
         <div className="flex justify-between items-center overflow-x-auto gap-4 py-2">
           {stepsList.map((s) => {
             const Icon = s.icon;
@@ -164,14 +164,14 @@ export default function NewChallengeWizard(): JSX.Element {
                     ? 'bg-emerald-500 text-slate-950'
                     : isActive
                     ? 'bg-brand-primary text-white shadow-lg shadow-brand-primary/20'
-                    : 'bg-white/5 border border-white/10 text-white/50'
+                    : 'bg-white/5 border border-slate-200 dark:border-white/10 text-white/50'
                 }`}>
                   {isCompleted ? <CheckCircle className="h-4 w-4" /> : s.num}
                 </div>
-                <span className={`text-xs font-semibold whitespace-nowrap ${isActive ? 'text-brand-primary' : 'text-white/40'}`}>
+                <span className={`text-xs font-semibold whitespace-nowrap ${isActive ? 'text-brand-primary' : 'text-slate-500 dark:text-white/40'}`}>
                   {s.name}
                 </span>
-                {s.num < 9 && <div className="h-[1px] w-8 bg-white/5" />}
+                {s.num < 9 && <div className="h-[1px] w-8 bg-slate-100/80 dark:bg-white/5" />}
               </div>
             );
           })}
@@ -179,31 +179,31 @@ export default function NewChallengeWizard(): JSX.Element {
       </div>
 
       {/* Forms content grid */}
-      <div className="max-w-4xl mx-auto rounded-3xl border border-white/5 bg-white/5 p-8 backdrop-blur shadow-2xl">
+      <div className="max-w-4xl mx-auto rounded-3xl border border-slate-200 dark:border-white/5 bg-slate-100/80 dark:bg-white/5 p-8 backdrop-blur shadow-2xl">
         <div className="min-h-[300px]">
           {/* STEP 1: Basic Information */}
           {step === 1 && (
             <div className="space-y-6">
-              <h2 className="text-xl font-bold flex items-center gap-2 text-white">
+              <h2 className="text-xl font-bold flex items-center gap-2 text-slate-900 dark:text-white">
                 <FileText className="h-5 w-5 text-brand-primary" /> Step 1: Basic Information
               </h2>
               <div className="grid gap-6 md:grid-cols-2">
                 <div className="md:col-span-2">
-                  <label className="text-xs text-white/50 block mb-2 font-semibold">Challenge Title</label>
+                  <label className="text-xs text-slate-500 dark:text-white/50 block mb-2 font-semibold">Challenge Title</label>
                   <input
                     type="text"
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
                     placeholder="e.g. Next-Gen Financial Planner Bot"
-                    className="w-full rounded-xl bg-slate-900 border border-white/10 px-4 py-3 text-sm focus:outline-none focus:border-brand-primary text-white"
+                    className="w-full rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 px-4 py-3 text-sm focus:outline-none focus:border-brand-primary text-slate-900 dark:text-white"
                   />
                 </div>
                 <div>
-                  <label className="text-xs text-white/50 block mb-2 font-semibold">Industry</label>
+                  <label className="text-xs text-slate-500 dark:text-white/50 block mb-2 font-semibold">Industry</label>
                   <select
                     value={industry}
                     onChange={(e) => setIndustry(e.target.value)}
-                    className="w-full rounded-xl bg-slate-900 border border-white/10 px-4 py-3 text-sm focus:outline-none focus:border-brand-primary text-white"
+                    className="w-full rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 px-4 py-3 text-sm focus:outline-none focus:border-brand-primary text-slate-900 dark:text-white"
                   >
                     <option value="AI">Artificial Intelligence</option>
                     <option value="Healthcare">Healthcare</option>
@@ -214,11 +214,11 @@ export default function NewChallengeWizard(): JSX.Element {
                   </select>
                 </div>
                 <div>
-                  <label className="text-xs text-white/50 block mb-2 font-semibold">Category</label>
+                  <label className="text-xs text-slate-500 dark:text-white/50 block mb-2 font-semibold">Category</label>
                   <select
                     value={category}
                     onChange={(e) => setCategory(e.target.value)}
-                    className="w-full rounded-xl bg-slate-900 border border-white/10 px-4 py-3 text-sm focus:outline-none focus:border-brand-primary text-white"
+                    className="w-full rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 px-4 py-3 text-sm focus:outline-none focus:border-brand-primary text-slate-900 dark:text-white"
                   >
                     <option value="fullstack">Full-Stack Development</option>
                     <option value="ai-ml">Artificial Intelligence / Machine Learning</option>
@@ -231,11 +231,11 @@ export default function NewChallengeWizard(): JSX.Element {
                   </select>
                 </div>
                 <div>
-                  <label className="text-xs text-white/50 block mb-2 font-semibold">Participation Mode</label>
+                  <label className="text-xs text-slate-500 dark:text-white/50 block mb-2 font-semibold">Participation Mode</label>
                   <select
                     value={participationType}
                     onChange={(e) => setParticipationType(e.target.value as 'individual' | 'team' | 'both')}
-                    className="w-full rounded-xl bg-slate-900 border border-white/10 px-4 py-3 text-sm focus:outline-none focus:border-brand-primary text-white"
+                    className="w-full rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 px-4 py-3 text-sm focus:outline-none focus:border-brand-primary text-slate-900 dark:text-white"
                   >
                     <option value="both">Individual or Team</option>
                     <option value="individual">Individual Only</option>
@@ -243,11 +243,11 @@ export default function NewChallengeWizard(): JSX.Element {
                   </select>
                 </div>
                 <div>
-                  <label className="text-xs text-white/50 block mb-2 font-semibold">Difficulty Level</label>
+                  <label className="text-xs text-slate-500 dark:text-white/50 block mb-2 font-semibold">Difficulty Level</label>
                   <select
                     value={difficulty}
                     onChange={(e) => setDifficulty(e.target.value)}
-                    className="w-full rounded-xl bg-slate-900 border border-white/10 px-4 py-3 text-sm focus:outline-none focus:border-brand-primary text-white"
+                    className="w-full rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 px-4 py-3 text-sm focus:outline-none focus:border-brand-primary text-slate-900 dark:text-white"
                   >
                     <option value="easy">Easy</option>
                     <option value="medium">Medium</option>
@@ -256,15 +256,15 @@ export default function NewChallengeWizard(): JSX.Element {
                   </select>
                 </div>
                 <div>
-                  <label className="text-xs text-white/50 block mb-2 font-semibold flex items-center gap-1.5">
-                    <Users className="h-3.5 w-3.5 text-white/40" /> Max Team Size
+                  <label className="text-xs text-slate-500 dark:text-white/50 block mb-2 font-semibold flex items-center gap-1.5">
+                    <Users className="h-3.5 w-3.5 text-slate-500 dark:text-white/40" /> Max Team Size
                   </label>
                   <input
                     type="number"
                     value={maxTeamSize}
                     onChange={(e) => setMaxTeamSize(Number(e.target.value))}
                     min={1}
-                    className="w-full rounded-xl bg-slate-900 border border-white/10 px-4 py-3 text-sm focus:outline-none focus:border-brand-primary text-white"
+                    className="w-full rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 px-4 py-3 text-sm focus:outline-none focus:border-brand-primary text-slate-900 dark:text-white"
                   />
                 </div>
               </div>
@@ -274,17 +274,17 @@ export default function NewChallengeWizard(): JSX.Element {
           {/* STEP 2: Description */}
           {step === 2 && (
             <div className="space-y-6">
-              <h2 className="text-xl font-bold flex items-center gap-2 text-white">
+              <h2 className="text-xl font-bold flex items-center gap-2 text-slate-900 dark:text-white">
                 <HelpCircle className="h-5 w-5 text-brand-primary" /> Step 2: Problem Statement & Summary
               </h2>
               <div>
-                <label className="text-xs text-white/50 block mb-2 font-semibold">Challenge Description Summary</label>
+                <label className="text-xs text-slate-500 dark:text-white/50 block mb-2 font-semibold">Challenge Description Summary</label>
                 <textarea
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="Provide a comprehensive summary overview of the challenge goals and context."
                   rows={8}
-                  className="w-full rounded-xl bg-slate-900 border border-white/10 px-4 py-3 text-sm focus:outline-none focus:border-brand-primary text-white"
+                  className="w-full rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 px-4 py-3 text-sm focus:outline-none focus:border-brand-primary text-slate-900 dark:text-white"
                 />
               </div>
             </div>
@@ -293,17 +293,17 @@ export default function NewChallengeWizard(): JSX.Element {
           {/* STEP 3: Problem Statement */}
           {step === 3 && (
             <div className="space-y-6">
-              <h2 className="text-xl font-bold flex items-center gap-2 text-white">
+              <h2 className="text-xl font-bold flex items-center gap-2 text-slate-900 dark:text-white">
                 <AlertCircle className="h-5 w-5 text-brand-primary" /> Step 3: Detailed Problem Statement
               </h2>
               <div>
-                <label className="text-xs text-white/50 block mb-2 font-semibold">Detailed Problem Statement</label>
+                <label className="text-xs text-slate-500 dark:text-white/50 block mb-2 font-semibold">Detailed Problem Statement</label>
                 <textarea
                   value={problemStatement}
                   onChange={(e) => setProblemStatement(e.target.value)}
                   placeholder="What specific issue/inefficiency needs to be addressed? Lay out technical constraints and hurdles."
                   rows={8}
-                  className="w-full rounded-xl bg-slate-900 border border-white/10 px-4 py-3 text-sm focus:outline-none focus:border-brand-primary text-white"
+                  className="w-full rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 px-4 py-3 text-sm focus:outline-none focus:border-brand-primary text-slate-900 dark:text-white"
                 />
               </div>
             </div>
@@ -312,28 +312,28 @@ export default function NewChallengeWizard(): JSX.Element {
           {/* STEP 4: Expected Solution & Tech Stack */}
           {step === 4 && (
             <div className="space-y-6">
-              <h2 className="text-xl font-bold flex items-center gap-2 text-white">
+              <h2 className="text-xl font-bold flex items-center gap-2 text-slate-900 dark:text-white">
                 <CheckCircle className="h-5 w-5 text-brand-primary" /> Step 4: Expected Solution
               </h2>
               <div className="space-y-4">
                 <div>
-                  <label className="text-xs text-white/50 block mb-2 font-semibold">Expected Solution Output</label>
+                  <label className="text-xs text-slate-500 dark:text-white/50 block mb-2 font-semibold">Expected Solution Output</label>
                   <textarea
                     value={expectedSolution}
                     onChange={(e) => setExpectedSolution(e.target.value)}
                     placeholder="e.g. A fully functioning web prototype using REST APIs, and source code link."
                     rows={5}
-                    className="w-full rounded-xl bg-slate-900 border border-white/10 px-4 py-3 text-sm focus:outline-none focus:border-brand-primary text-white"
+                    className="w-full rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 px-4 py-3 text-sm focus:outline-none focus:border-brand-primary text-slate-900 dark:text-white"
                   />
                 </div>
                 <div>
-                  <label className="text-xs text-white/50 block mb-2 font-semibold">Recommended Tech Stack (Comma separated)</label>
+                  <label className="text-xs text-slate-500 dark:text-white/50 block mb-2 font-semibold">Recommended Tech Stack (Comma separated)</label>
                   <input
                     type="text"
                     value={techStackInput}
                     onChange={(e) => setTechStackInput(e.target.value)}
                     placeholder="e.g. React, Express, MongoDB, Python"
-                    className="w-full rounded-xl bg-slate-900 border border-white/10 px-4 py-3 text-sm focus:outline-none focus:border-brand-primary text-white"
+                    className="w-full rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 px-4 py-3 text-sm focus:outline-none focus:border-brand-primary text-slate-900 dark:text-white"
                   />
                 </div>
               </div>
@@ -343,36 +343,36 @@ export default function NewChallengeWizard(): JSX.Element {
           {/* STEP 5: Eligibility & Timeline */}
           {step === 5 && (
             <div className="space-y-6">
-              <h2 className="text-xl font-bold flex items-center gap-2 text-white">
+              <h2 className="text-xl font-bold flex items-center gap-2 text-slate-900 dark:text-white">
                 <Calendar className="h-5 w-5 text-brand-primary" /> Step 5: Eligibility & Timelines
               </h2>
               <div className="grid gap-6 md:grid-cols-2">
                 <div>
-                  <label className="text-xs text-white/50 block mb-2 font-semibold">Start Date</label>
+                  <label className="text-xs text-slate-500 dark:text-white/50 block mb-2 font-semibold">Start Date</label>
                   <input
                     type="datetime-local"
                     value={startDate}
                     onChange={(e) => setStartDate(e.target.value)}
-                    className="w-full rounded-xl bg-slate-900 border border-white/10 px-4 py-3 text-sm focus:outline-none focus:border-brand-primary text-white"
+                    className="w-full rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 px-4 py-3 text-sm focus:outline-none focus:border-brand-primary text-slate-900 dark:text-white"
                   />
                 </div>
                 <div>
-                  <label className="text-xs text-white/50 block mb-2 font-semibold">Deadline / Submission Close</label>
+                  <label className="text-xs text-slate-500 dark:text-white/50 block mb-2 font-semibold">Deadline / Submission Close</label>
                   <input
                     type="datetime-local"
                     value={deadline}
                     onChange={(e) => setDeadline(e.target.value)}
-                    className="w-full rounded-xl bg-slate-900 border border-white/10 px-4 py-3 text-sm focus:outline-none focus:border-brand-primary text-white"
+                    className="w-full rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 px-4 py-3 text-sm focus:outline-none focus:border-brand-primary text-slate-900 dark:text-white"
                   />
                 </div>
                 <div className="md:col-span-2">
-                  <label className="text-xs text-white/50 block mb-2 font-semibold">Eligibility Requirements (One per line)</label>
+                  <label className="text-xs text-slate-500 dark:text-white/50 block mb-2 font-semibold">Eligibility Requirements (One per line)</label>
                   <textarea
                     value={eligibility}
                     onChange={(e) => setEligibility(e.target.value)}
                     placeholder="e.g. Open only to enrolled university students. Must be over 18."
                     rows={4}
-                    className="w-full rounded-xl bg-slate-900 border border-white/10 px-4 py-3 text-sm focus:outline-none focus:border-brand-primary text-white"
+                    className="w-full rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 px-4 py-3 text-sm focus:outline-none focus:border-brand-primary text-slate-900 dark:text-white"
                   />
                 </div>
               </div>
@@ -382,42 +382,42 @@ export default function NewChallengeWizard(): JSX.Element {
           {/* STEP 6: Prize Pool */}
           {step === 6 && (
             <div className="space-y-6">
-              <h2 className="text-xl font-bold flex items-center gap-2 text-white">
+              <h2 className="text-xl font-bold flex items-center gap-2 text-slate-900 dark:text-white">
                 <Award className="h-5 w-5 text-brand-primary" /> Step 6: Prize Pool allocation ($ USD)
               </h2>
               <div className="grid gap-6 md:grid-cols-3">
                 <div>
-                  <label className="text-xs text-white/50 block mb-2 font-semibold">1st Place Prize</label>
+                  <label className="text-xs text-slate-500 dark:text-white/50 block mb-2 font-semibold">1st Place Prize</label>
                   <input
                     type="number"
                     value={prizeFirst}
                     onChange={(e) => setPrizeFirst(Number(e.target.value))}
                     min={0}
-                    className="w-full rounded-xl bg-slate-900 border border-white/10 px-4 py-3 text-sm focus:outline-none focus:border-brand-primary text-white text-emerald-400 font-bold"
+                    className="w-full rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 px-4 py-3 text-sm focus:outline-none focus:border-brand-primary text-slate-900 dark:text-white text-emerald-400 font-bold"
                   />
                 </div>
                 <div>
-                  <label className="text-xs text-white/50 block mb-2 font-semibold">2nd Place Prize</label>
+                  <label className="text-xs text-slate-500 dark:text-white/50 block mb-2 font-semibold">2nd Place Prize</label>
                   <input
                     type="number"
                     value={prizeSecond}
                     onChange={(e) => setPrizeSecond(Number(e.target.value))}
                     min={0}
-                    className="w-full rounded-xl bg-slate-900 border border-white/10 px-4 py-3 text-sm focus:outline-none focus:border-brand-primary text-white"
+                    className="w-full rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 px-4 py-3 text-sm focus:outline-none focus:border-brand-primary text-slate-900 dark:text-white"
                   />
                 </div>
                 <div>
-                  <label className="text-xs text-white/50 block mb-2 font-semibold">3rd Place Prize</label>
+                  <label className="text-xs text-slate-500 dark:text-white/50 block mb-2 font-semibold">3rd Place Prize</label>
                   <input
                     type="number"
                     value={prizeThird}
                     onChange={(e) => setPrizeThird(Number(e.target.value))}
                     min={0}
-                    className="w-full rounded-xl bg-slate-900 border border-white/10 px-4 py-3 text-sm focus:outline-none focus:border-brand-primary text-white"
+                    className="w-full rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 px-4 py-3 text-sm focus:outline-none focus:border-brand-primary text-slate-900 dark:text-white"
                   />
                 </div>
               </div>
-              <div className="rounded-xl bg-white/5 border border-white/10 p-4 text-sm">
+              <div className="rounded-xl bg-slate-100/80 dark:bg-white/5 border border-slate-200 dark:border-white/10 p-4 text-sm">
                 Total prize pool: <strong className="text-emerald-400 font-bold">${Number(prizeFirst) + Number(prizeSecond) + Number(prizeThird)} USD</strong>
               </div>
             </div>
@@ -426,17 +426,17 @@ export default function NewChallengeWizard(): JSX.Element {
           {/* STEP 7: Judging Criteria */}
           {step === 7 && (
             <div className="space-y-6">
-              <h2 className="text-xl font-bold flex items-center gap-2 text-white">
+              <h2 className="text-xl font-bold flex items-center gap-2 text-slate-900 dark:text-white">
                 <List className="h-5 w-5 text-brand-primary" /> Step 7: Judging Criteria & Evaluation
               </h2>
               <div>
-                <label className="text-xs text-white/50 block mb-2 font-semibold">Judging Criteria Guidelines</label>
+                <label className="text-xs text-slate-500 dark:text-white/50 block mb-2 font-semibold">Judging Criteria Guidelines</label>
                 <textarea
                   value={judgingCriteria}
                   onChange={(e) => setJudgingCriteria(e.target.value)}
                   placeholder="Specify key metrics (e.g. Feasibility 20%, Presentation 10%, Security 30%)."
                   rows={8}
-                  className="w-full rounded-xl bg-slate-900 border border-white/10 px-4 py-3 text-sm focus:outline-none focus:border-brand-primary text-white"
+                  className="w-full rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 px-4 py-3 text-sm focus:outline-none focus:border-brand-primary text-slate-900 dark:text-white"
                 />
               </div>
             </div>
@@ -445,37 +445,37 @@ export default function NewChallengeWizard(): JSX.Element {
           {/* STEP 8: Summary Review */}
           {step === 8 && (
             <div className="space-y-6">
-              <h2 className="text-xl font-bold flex items-center gap-2 text-white">
+              <h2 className="text-xl font-bold flex items-center gap-2 text-slate-900 dark:text-white">
                 <Sparkles className="h-5 w-5 text-brand-primary" /> Step 8: Review & Confirm
               </h2>
-              <div className="space-y-4 max-h-[400px] overflow-y-auto pr-2 bg-slate-900 p-5 rounded-2xl border border-white/10 divide-y divide-white/5 text-sm">
+              <div className="space-y-4 max-h-[400px] overflow-y-auto pr-2 bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-white/10 divide-y divide-slate-200 dark:divide-white/5 text-sm">
                 <div className="pb-3 flex justify-between">
-                  <span className="text-white/50">Title:</span>
+                  <span className="text-slate-500 dark:text-white/50">Title:</span>
                   <span className="font-bold">{title}</span>
                 </div>
                 <div className="py-3 flex justify-between">
-                  <span className="text-white/50">Industry:</span>
+                  <span className="text-slate-500 dark:text-white/50">Industry:</span>
                   <span className="font-bold">{industry}</span>
                 </div>
                 <div className="py-3 flex justify-between">
-                  <span className="text-white/50">Category:</span>
+                  <span className="text-slate-500 dark:text-white/50">Category:</span>
                   <span className="font-bold">{category}</span>
                 </div>
                 <div className="py-3 flex justify-between">
-                  <span className="text-white/50">Difficulty:</span>
+                  <span className="text-slate-500 dark:text-white/50">Difficulty:</span>
                   <span className="font-bold capitalize">{difficulty}</span>
                 </div>
                 <div className="py-3 flex justify-between">
-                  <span className="text-white/50">Max Team Size:</span>
+                  <span className="text-slate-500 dark:text-white/50">Max Team Size:</span>
                   <span className="font-bold">{maxTeamSize}</span>
                 </div>
                 <div className="py-3 flex justify-between">
-                  <span className="text-white/50">Total Prizes:</span>
+                  <span className="text-slate-500 dark:text-white/50">Total Prizes:</span>
                   <span className="font-bold text-emerald-400">${Number(prizeFirst) + Number(prizeSecond) + Number(prizeThird)}</span>
                 </div>
                 <div className="py-3">
-                  <span className="text-white/50 block mb-1">Summary description:</span>
-                  <span className="text-white/80 whitespace-pre-line leading-relaxed">{description}</span>
+                  <span className="text-slate-500 dark:text-white/50 block mb-1">Summary description:</span>
+                  <span className="text-slate-700 dark:text-white/80 whitespace-pre-line leading-relaxed">{description}</span>
                 </div>
               </div>
             </div>
@@ -486,7 +486,7 @@ export default function NewChallengeWizard(): JSX.Element {
             <div className="space-y-6 flex flex-col items-center justify-center text-center py-10">
               <CheckCircle className="h-16 w-16 text-brand-primary animate-bounce mb-4" />
               <h2 className="text-2xl font-black">All Done!</h2>
-              <p className="text-white/60 text-sm max-w-sm mt-1">
+              <p className="text-slate-600 dark:text-white/60 text-sm max-w-sm mt-1">
                 You can save this challenge as a draft to edit later or publish it live for innovators to see.
               </p>
             </div>
@@ -494,11 +494,11 @@ export default function NewChallengeWizard(): JSX.Element {
         </div>
 
         {/* Navigation actions bar */}
-        <div className="mt-10 flex justify-between items-center border-t border-white/5 pt-6">
+        <div className="mt-10 flex justify-between items-center border-t border-slate-200 dark:border-white/5 pt-6">
           <button
             onClick={prevStep}
             disabled={step === 1}
-            className="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-5 py-3 text-sm font-semibold transition disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1.5"
+            className="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-100/80 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 px-5 py-3 text-sm font-semibold transition disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1.5"
           >
             <ArrowLeft className="h-4 w-4" /> Back
           </button>
@@ -515,7 +515,7 @@ export default function NewChallengeWizard(): JSX.Element {
               <button
                 onClick={() => challengeMutation.mutate({ status: 'draft' })}
                 disabled={challengeMutation.isPending}
-                className="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-5 py-3 text-sm font-semibold transition flex items-center gap-1.5"
+                className="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-100/80 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 px-5 py-3 text-sm font-semibold transition flex items-center gap-1.5"
               >
                 <Save className="h-4 w-4" /> Save Draft
               </button>

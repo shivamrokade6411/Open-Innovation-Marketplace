@@ -65,7 +65,7 @@ export default function VerifyCertificatePage() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-slate-900 via-slate-800 to-slate-900 py-12">
+    <div className="min-h-screen bg-gradient-to-b from-slate-50 dark:from-slate-900 via-slate-100 dark:via-slate-800 to-slate-50 dark:to-slate-900 py-12">
       <div className="container mx-auto px-4 max-w-3xl">
         {/* Header */}
         <motion.div
@@ -93,7 +93,7 @@ export default function VerifyCertificatePage() {
           className="mb-8"
         >
           <Card className="p-6">
-            <label className="block text-sm font-semibold text-slate-300 mb-3">
+            <label className="block text-sm font-semibold text-slate-600 dark:text-slate-300 mb-3">
               Certificate Hash (SHA-256)
             </label>
             <div className="flex gap-2">
@@ -102,7 +102,7 @@ export default function VerifyCertificatePage() {
                 value={hash}
                 onChange={(e) => setHash(e.target.value.trim())}
                 placeholder="e.g., a1b2c3d4e5f6..."
-                className="flex-1 px-4 py-3 bg-slate-700 border border-slate-600 rounded-lg text-white placeholder-slate-500 focus:border-purple-500 focus:outline-none font-mono text-sm"
+                className="flex-1 px-4 py-3 bg-slate-100 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded-lg text-slate-900 dark:text-white placeholder-slate-500 focus:border-purple-500 focus:outline-none font-mono text-sm"
               />
               <Button
                 type="submit"
@@ -138,11 +138,11 @@ export default function VerifyCertificatePage() {
                 ) : (
                   <XCircle className="h-6 w-6 text-red-400" />
                 )}
-                <h3 className="text-lg font-semibold text-white">
+                <h3 className="text-lg font-semibold text-slate-900 dark:text-white">
                   {result.isValid ? 'Certificate Valid' : 'Certificate Invalid'}
                 </h3>
               </div>
-              <p className="text-sm text-slate-300">{result.message}</p>
+              <p className="text-sm text-slate-600 dark:text-slate-300">{result.message}</p>
               {result.revokedAt && (
                 <div className="mt-3 p-3 bg-red-500/10 border border-red-500/20 rounded flex items-center gap-2 text-red-400 text-sm">
                   <AlertCircle className="h-4 w-4 flex-shrink-0" />
@@ -159,7 +159,7 @@ export default function VerifyCertificatePage() {
                   <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
                     Recipient
                   </p>
-                  <p className="text-lg font-semibold text-white">{result.data.recipient}</p>
+                  <p className="text-lg font-semibold text-slate-900 dark:text-white">{result.data.recipient}</p>
                   <p className="text-sm text-slate-400">{result.data.email}</p>
                 </div>
 
@@ -169,7 +169,7 @@ export default function VerifyCertificatePage() {
                     <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
                       Challenge
                     </p>
-                    <p className="text-sm text-white">{result.data.challenge}</p>
+                    <p className="text-sm text-slate-900 dark:text-white">{result.data.challenge}</p>
                   </div>
                   <div>
                     <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
@@ -195,7 +195,7 @@ export default function VerifyCertificatePage() {
                     Certificate Number
                   </p>
                   <div className="flex items-center gap-2">
-                    <code className="flex-1 p-2 bg-slate-700/50 rounded font-mono text-sm text-slate-300 break-all">
+                    <code className="flex-1 p-2 bg-slate-100 dark:bg-slate-700/50 rounded font-mono text-sm text-slate-600 dark:text-slate-300 break-all">
                       {result.data.certificateNumber}
                     </code>
                     <button
@@ -216,7 +216,7 @@ export default function VerifyCertificatePage() {
                     <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
                       Issued Date
                     </p>
-                    <p className="text-sm text-white">
+                    <p className="text-sm text-slate-900 dark:text-white">
                       {new Date(result.data.issuedAt).toLocaleDateString()}
                     </p>
                   </div>
@@ -235,12 +235,12 @@ export default function VerifyCertificatePage() {
                       Reward
                     </p>
                     <div className="flex items-baseline gap-2">
-                      <span className="text-2xl font-bold text-white">
+                      <span className="text-2xl font-bold text-slate-900 dark:text-white">
                         {result.data.rewardAmount}
                       </span>
                       <span className="text-slate-400">{result.data.rewardCurrency}</span>
                       {result.data.payoutStatus && (
-                        <Badge className="ml-auto bg-slate-700 text-slate-300 text-xs">
+                        <Badge className="ml-auto bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 text-xs">
                           {result.data.payoutStatus === 'completed'
                             ? '✓ Paid'
                             : result.data.payoutStatus === 'processing'

@@ -146,7 +146,7 @@ export default function FeedbackPanel({
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h3 className="text-xl font-bold text-white flex items-center gap-2">
+          <h3 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
             <MessageSquare className="h-5 w-5 text-purple-400" />
             Expert Feedback
           </h3>
@@ -178,7 +178,7 @@ export default function FeedbackPanel({
           initial={{ opacity: 0, y: -10 }}
           animate={{ opacity: 1, y: 0 }}
           onSubmit={handleSubmitFeedback}
-          className="p-5 bg-slate-800/50 border border-purple-500/20 rounded-lg space-y-4"
+          className="p-5 bg-slate-100 dark:bg-slate-800/50 border border-purple-500/20 rounded-lg space-y-4"
         >
           {replyingTo && (
             <div className="text-xs text-slate-400 flex items-center justify-between">
@@ -195,7 +195,7 @@ export default function FeedbackPanel({
 
           {/* Rating */}
           <div>
-            <label className="block text-sm font-medium text-slate-300 mb-2">
+            <label className="block text-sm font-medium text-slate-600 dark:text-slate-300 mb-2">
               Rating (1-5)
             </label>
             <div className="flex gap-2">
@@ -218,56 +218,56 @@ export default function FeedbackPanel({
 
           {/* Comments */}
           <div>
-            <label className="block text-sm font-medium text-slate-300 mb-2">
+            <label className="block text-sm font-medium text-slate-600 dark:text-slate-300 mb-2">
               Comments
             </label>
             <textarea
               value={formData.comments}
               onChange={(e) => setFormData({ ...formData, comments: e.target.value })}
               placeholder="Share your detailed feedback..."
-              className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded text-white placeholder-slate-500 focus:border-purple-500 focus:outline-none text-sm"
+              className="w-full px-3 py-2 bg-slate-100 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded text-slate-900 dark:text-white placeholder-slate-500 focus:border-purple-500 focus:outline-none text-sm"
               rows={4}
             />
           </div>
 
           {/* Strengths */}
           <div>
-            <label className="block text-sm font-medium text-slate-300 mb-2">
+            <label className="block text-sm font-medium text-slate-600 dark:text-slate-300 mb-2">
               Strengths (one per line)
             </label>
             <textarea
               value={formData.strengths}
               onChange={(e) => setFormData({ ...formData, strengths: e.target.value })}
               placeholder="e.g., Clean code structure"
-              className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded text-white placeholder-slate-500 focus:border-purple-500 focus:outline-none text-sm"
+              className="w-full px-3 py-2 bg-slate-100 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded text-slate-900 dark:text-white placeholder-slate-500 focus:border-purple-500 focus:outline-none text-sm"
               rows={2}
             />
           </div>
 
           {/* Improvements */}
           <div>
-            <label className="block text-sm font-medium text-slate-300 mb-2">
+            <label className="block text-sm font-medium text-slate-600 dark:text-slate-300 mb-2">
               Areas for Improvement (one per line)
             </label>
             <textarea
               value={formData.improvements}
               onChange={(e) => setFormData({ ...formData, improvements: e.target.value })}
               placeholder="e.g., Add error handling"
-              className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded text-white placeholder-slate-500 focus:border-purple-500 focus:outline-none text-sm"
+              className="w-full px-3 py-2 bg-slate-100 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded text-slate-900 dark:text-white placeholder-slate-500 focus:border-purple-500 focus:outline-none text-sm"
               rows={2}
             />
           </div>
 
           {/* Next Steps */}
           <div>
-            <label className="block text-sm font-medium text-slate-300 mb-2">
+            <label className="block text-sm font-medium text-slate-600 dark:text-slate-300 mb-2">
               Next Steps (one per line)
             </label>
             <textarea
               value={formData.nextSteps}
               onChange={(e) => setFormData({ ...formData, nextSteps: e.target.value })}
               placeholder="e.g., Optimize database queries"
-              className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded text-white placeholder-slate-500 focus:border-purple-500 focus:outline-none text-sm"
+              className="w-full px-3 py-2 bg-slate-100 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded text-slate-900 dark:text-white placeholder-slate-500 focus:border-purple-500 focus:outline-none text-sm"
               rows={2}
             />
           </div>
@@ -299,7 +299,7 @@ export default function FeedbackPanel({
                 setFormData({ strengths: '', improvements: '', nextSteps: '', rating: 5, comments: '' });
               }}
               variant="outline"
-              className="text-slate-300"
+              className="text-slate-600 dark:text-slate-300"
             >
               Cancel
             </Button>
@@ -361,7 +361,7 @@ function FeedbackThread({
       <Card className="p-4 border-purple-500/20 hover:border-purple-500/40 transition">
         <div className="flex items-start justify-between mb-3">
           <div>
-            <p className="font-semibold text-white">{feedback.mentorId.name}</p>
+            <p className="font-semibold text-slate-900 dark:text-white">{feedback.mentorId.name}</p>
           </div>
           <div className="flex items-center gap-1">
             {[...Array(5)].map((_, i) => (
@@ -376,7 +376,7 @@ function FeedbackThread({
         </div>
 
         {/* Comments */}
-        <p className="text-slate-300 text-sm mb-4">{feedback.comments}</p>
+        <p className="text-slate-600 dark:text-slate-300 text-sm mb-4">{feedback.comments}</p>
 
         {/* Strengths */}
         {feedback.strengths.length > 0 && (
@@ -414,7 +414,7 @@ function FeedbackThread({
         {feedback.nextSteps.length > 0 && (
           <div className="mb-3">
             <p className="text-xs font-semibold text-blue-400 mb-1">Next Steps</p>
-            <ul className="text-sm text-slate-300 space-y-1">
+            <ul className="text-sm text-slate-600 dark:text-slate-300 space-y-1">
               {feedback.nextSteps.map((step, i) => (
                 <li key={i} className="flex gap-2">
                   <span className="text-blue-400">•</span> {step}
@@ -432,7 +432,7 @@ function FeedbackThread({
 
       {/* Replies */}
       {feedback.replies?.length > 0 && (
-        <div className="ml-6 space-y-3 border-l border-slate-700 pl-4">
+        <div className="ml-6 space-y-3 border-l border-slate-300 dark:border-slate-700 pl-4">
           {feedback.replies.map((reply) => (
             <FeedbackReply key={reply._id} feedback={reply} />
           ))}
@@ -462,13 +462,13 @@ function FeedbackReply({ feedback }: { feedback: Feedback }) {
     >
       <div className="flex items-start justify-between mb-2">
         <div>
-          <p className="font-medium text-sm text-slate-300">{feedback.mentorId.name}</p>
+          <p className="font-medium text-sm text-slate-600 dark:text-slate-300">{feedback.mentorId.name}</p>
         </div>
         <span className="text-xs text-slate-500">
           {new Date(feedback.createdAt).toLocaleString()}
         </span>
       </div>
-      <p className="text-sm text-slate-300">{feedback.comments}</p>
+      <p className="text-sm text-slate-600 dark:text-slate-300">{feedback.comments}</p>
     </motion.div>
   );
 }

@@ -62,7 +62,7 @@ export default function ParticipantDashboard(): JSX.Element {
 
   if (isLoading) {
     return (
-      <div className="flex h-[80vh] items-center justify-center text-white">
+      <div className="flex h-[80vh] items-center justify-center text-slate-900 dark:text-white">
         <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-brand-primary" />
       </div>
     );
@@ -89,7 +89,7 @@ export default function ParticipantDashboard(): JSX.Element {
   return (
     <div className="space-y-8 p-1">
       {/* Welcome Banner */}
-      <div className="relative overflow-hidden rounded-3xl border border-white/5 bg-gradient-to-r from-brand-primary/20 via-purple-950/20 to-slate-900 p-8 md:p-12 shadow-2xl">
+      <div className="relative overflow-hidden rounded-3xl border border-slate-200 dark:border-white/5 bg-gradient-to-r from-brand-primary/15 via-purple-500/10 to-slate-50 dark:from-brand-primary/20 dark:via-purple-950/20 dark:to-slate-900 p-8 md:p-12 shadow-xl dark:shadow-2xl">
         <div className="absolute top-0 right-0 p-8 opacity-10 pointer-events-none">
           <Sparkles className="h-48 w-48 text-brand-primary" />
         </div>
@@ -97,30 +97,30 @@ export default function ParticipantDashboard(): JSX.Element {
           <span className="bg-brand-primary/20 text-brand-primary border border-brand-primary/30 rounded-full px-3.5 py-1 text-xs font-bold uppercase tracking-wider inline-flex items-center gap-1.5">
             <Trophy className="h-3 w-3" /> Innovator Dashboard
           </span>
-          <h1 className="text-4xl md:text-5xl font-black tracking-tight text-white leading-tight">
+          <h1 className="text-4xl md:text-5xl font-black tracking-tight text-slate-900 dark:text-white leading-tight">
             Welcome back, <span className="bg-gradient-to-r from-brand-primary to-purple-400 bg-clip-text text-transparent">{user?.name || authUser?.name}</span>
           </h1>
-          <p className="text-white/60 text-base leading-relaxed">
+          <p className="text-slate-600 dark:text-white/60 text-base leading-relaxed">
             {user?.rank ? (
               <>
-                You currently rank <strong className="text-white">#{user.rank}</strong> on the leaderboard with{' '}
+                You currently rank <strong className="text-slate-900 dark:text-white">#{user.rank}</strong> on the leaderboard with{' '}
                 <strong className="text-brand-primary">{user?.innovationScore ?? 0} pts</strong>.
               </>
             ) : (
               <>
-                Your standing is <strong className="text-white">Unranked</strong> — submit a project and get evaluated by reviewers to earn points and a ranking.
+                Your standing is <strong className="text-slate-900 dark:text-white">Unranked</strong> — submit a project and get evaluated by reviewers to earn points and a ranking.
               </>
             )}
           </p>
           {typeof user?.profileCompletion === 'number' && user.profileCompletion < 100 && (
             <div className="pt-2 max-w-md space-y-1.5">
-              <div className="flex items-center justify-between text-xs text-white/70">
-                <span>Profile Completion: <strong className="text-white">{user.profileCompletion}%</strong></span>
-                <Link href="/dashboard/edit-profile" className="text-indigo-300 hover:underline">
+              <div className="flex items-center justify-between text-xs text-slate-600 dark:text-white/70">
+                <span>Profile Completion: <strong className="text-slate-900 dark:text-white">{user.profileCompletion}%</strong></span>
+                <Link href="/dashboard/edit-profile" className="text-indigo-600 dark:text-indigo-300 hover:underline">
                   Complete Profile
                 </Link>
               </div>
-              <div className="h-2 rounded-full bg-white/10">
+              <div className="h-2 rounded-full bg-slate-200/70 dark:bg-white/10">
                 <div
                   className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-cyan-400 transition-all"
                   style={{ width: `${user.profileCompletion}%` }}
@@ -139,10 +139,10 @@ export default function ParticipantDashboard(): JSX.Element {
           { label: 'Profile Complete', value: `${user?.profileCompletion ?? 0}%`, icon: Award, color: 'text-amber-400 bg-amber-400/10' },
           { label: 'Leaderboard Rank', value: user?.rank ? `#${user.rank}` : 'Unranked', icon: Trophy, color: 'text-emerald-400 bg-emerald-400/10' }
         ].map((stat) => (
-          <div key={stat.label} className="rounded-2xl border border-white/5 bg-white/5 p-6 backdrop-blur flex justify-between items-center">
+          <div key={stat.label} className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 shadow-sm dark:shadow-none p-6 backdrop-blur flex justify-between items-center">
             <div>
-              <span className="text-xs text-white/50 block font-semibold uppercase tracking-wider mb-1">{stat.label}</span>
-              <span className="text-2xl font-black text-white">{stat.value}</span>
+              <span className="text-xs text-slate-500 dark:text-white/50 block font-semibold uppercase tracking-wider mb-1">{stat.label}</span>
+              <span className="text-2xl font-black text-slate-900 dark:text-white">{stat.value}</span>
             </div>
             <div className={`h-12 w-12 rounded-xl flex items-center justify-center ${stat.color}`}>
               <stat.icon className="h-6 w-6" />
@@ -158,7 +158,7 @@ export default function ParticipantDashboard(): JSX.Element {
           {/* Section: My Submissions */}
           <div className="space-y-4">
             <div className="flex justify-between items-center">
-              <h2 className="text-xl font-bold tracking-tight text-white flex items-center gap-2">
+              <h2 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
                 <Sparkles className="h-5 w-5 text-brand-primary" /> My Submissions
               </h2>
             </div>
@@ -166,17 +166,17 @@ export default function ParticipantDashboard(): JSX.Element {
               {submissions.map((sub: any) => (
                 <div
                   key={sub._id}
-                  className="rounded-2xl border border-white/5 bg-white/5 hover:bg-white/10 p-5 backdrop-blur flex flex-col md:flex-row justify-between items-start md:items-center gap-4 transition"
+                  className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 shadow-sm dark:shadow-none hover:bg-slate-50 dark:hover:bg-white/10 p-5 backdrop-blur flex flex-col md:flex-row justify-between items-start md:items-center gap-4 transition"
                 >
                   <div>
-                    <h3 className="font-bold text-base text-white">{sub.title}</h3>
-                    <p className="text-xs text-white/60 mt-1 truncate max-w-md">{sub.challengeId?.title}</p>
-                    <span className="text-[10px] text-white/40 block mt-2">
+                    <h3 className="font-bold text-base text-slate-900 dark:text-white">{sub.title}</h3>
+                    <p className="text-xs text-slate-600 dark:text-white/60 mt-1 truncate max-w-md">{sub.challengeId?.title}</p>
+                    <span className="text-[10px] text-slate-500 dark:text-white/40 block mt-2">
                       Last update: {new Date(sub.updatedAt).toLocaleDateString()}
                     </span>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="bg-white/10 text-white/80 border border-white/10 rounded-lg px-2.5 py-1 text-xs capitalize">
+                    <span className="bg-slate-200/70 dark:bg-white/10 text-slate-700 dark:text-white/80 border border-slate-200 dark:border-white/10 rounded-lg px-2.5 py-1 text-xs capitalize">
                       {sub.status}
                     </span>
                     {sub.score > 0 && (
@@ -186,7 +186,7 @@ export default function ParticipantDashboard(): JSX.Element {
                     )}
                     <Link
                       href={`/submissions/${sub._id}`}
-                      className="rounded-xl bg-white/10 hover:bg-white/20 px-3 py-2 text-xs font-semibold transition text-white"
+                      className="rounded-xl bg-slate-200/70 dark:bg-white/10 hover:bg-slate-300 dark:hover:bg-white/20 px-3 py-2 text-xs font-semibold transition text-slate-900 dark:text-white"
                     >
                       Results
                     </Link>
@@ -201,7 +201,7 @@ export default function ParticipantDashboard(): JSX.Element {
               ))}
 
               {submissions.length === 0 && (
-                <div className="text-center py-10 border border-dashed border-white/5 rounded-2xl text-white/40 text-sm">
+                <div className="text-center py-10 border border-dashed border-slate-200 dark:border-white/5 rounded-2xl text-slate-500 dark:text-white/40 text-sm">
                   You haven't submitted any solutions yet.
                 </div>
               )}
@@ -210,14 +210,14 @@ export default function ParticipantDashboard(): JSX.Element {
 
           {/* Section: Saved Challenges */}
           <div className="space-y-4">
-            <h2 className="text-xl font-bold tracking-tight text-white flex items-center gap-2">
+            <h2 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
               <Bookmark className="h-5 w-5 text-brand-primary" /> Saved Challenges
             </h2>
             <div className="grid gap-4 md:grid-cols-2">
               {savedChallenges.map((challenge: any) => (
                 <div
                   key={challenge._id}
-                  className="rounded-2xl border border-white/5 bg-white/5 hover:bg-white/10 p-5 backdrop-blur flex flex-col justify-between h-[180px] transition"
+                  className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 shadow-sm dark:shadow-none hover:bg-slate-50 dark:hover:bg-white/10 p-5 backdrop-blur flex flex-col justify-between h-[180px] transition"
                 >
                   <div>
                     <div className="flex justify-between items-start mb-2">
@@ -226,11 +226,11 @@ export default function ParticipantDashboard(): JSX.Element {
                       </span>
                       <span className="text-[10px] text-emerald-400 font-bold">${challenge.prizes?.total?.toLocaleString()}</span>
                     </div>
-                    <h3 className="font-bold text-sm text-white line-clamp-2">{challenge.title}</h3>
+                    <h3 className="font-bold text-sm text-slate-900 dark:text-white line-clamp-2">{challenge.title}</h3>
                   </div>
 
-                  <div className="flex justify-between items-center pt-4 border-t border-white/5">
-                    <span className="text-[10px] text-white/40 flex items-center gap-1">
+                  <div className="flex justify-between items-center pt-4 border-t border-slate-200 dark:border-white/5">
+                    <span className="text-[10px] text-slate-500 dark:text-white/40 flex items-center gap-1">
                       <Calendar className="h-3.5 w-3.5" /> {new Date(challenge.deadline).toLocaleDateString()}
                     </span>
                     <Link
@@ -244,7 +244,7 @@ export default function ParticipantDashboard(): JSX.Element {
               ))}
 
               {savedChallenges.length === 0 && (
-                <div className="text-center py-10 border border-dashed border-white/5 rounded-2xl text-white/40 text-sm md:col-span-2">
+                <div className="text-center py-10 border border-dashed border-slate-200 dark:border-white/5 rounded-2xl text-slate-500 dark:text-white/40 text-sm md:col-span-2">
                   No bookmarked challenges.
                 </div>
               )}
@@ -255,16 +255,16 @@ export default function ParticipantDashboard(): JSX.Element {
         {/* Right Column (Deadlines, Recommendations, Activities) */}
         <div className="space-y-8">
           {/* Section: Upcoming Deadlines */}
-          <div className="rounded-2xl border border-white/5 bg-white/5 p-6 backdrop-blur space-y-4">
-            <h3 className="font-bold text-sm uppercase tracking-wider text-white/50 flex items-center gap-2">
+          <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 shadow-sm dark:shadow-none p-6 backdrop-blur space-y-4">
+            <h3 className="font-bold text-sm uppercase tracking-wider text-slate-500 dark:text-white/50 flex items-center gap-2">
               <Clock className="h-4 w-4 text-brand-primary" /> Upcoming Deadlines
             </h3>
             <div className="space-y-4">
               {upcomingDeadlines.map((c: any) => (
                 <div key={c._id} className="flex justify-between items-center text-xs">
                   <div className="truncate max-w-[200px]">
-                    <h4 className="font-bold text-white truncate">{c.title}</h4>
-                    <span className="text-white/40">Ending: {new Date(c.deadline).toLocaleDateString()}</span>
+                    <h4 className="font-bold text-slate-900 dark:text-white truncate">{c.title}</h4>
+                    <span className="text-slate-500 dark:text-white/40">Ending: {new Date(c.deadline).toLocaleDateString()}</span>
                   </div>
                   <Link
                     href={`/challenges/${c.slug}`}
@@ -276,20 +276,20 @@ export default function ParticipantDashboard(): JSX.Element {
               ))}
 
               {upcomingDeadlines.length === 0 && (
-                <p className="text-xs text-white/40 text-center py-2">No upcoming deadlines.</p>
+                <p className="text-xs text-slate-500 dark:text-white/40 text-center py-2">No upcoming deadlines.</p>
               )}
             </div>
           </div>
 
           {/* Section: Recommended Challenges */}
-          <div className="rounded-2xl border border-white/5 bg-white/5 p-6 backdrop-blur space-y-4">
-            <h3 className="font-bold text-sm uppercase tracking-wider text-white/50 flex items-center gap-2">
+          <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 shadow-sm dark:shadow-none p-6 backdrop-blur space-y-4">
+            <h3 className="font-bold text-sm uppercase tracking-wider text-slate-500 dark:text-white/50 flex items-center gap-2">
               <Sparkles className="h-4 w-4 text-brand-primary" /> Recommendations
             </h3>
             <div className="space-y-4">
               {recommendedChallenges.map((c: any) => (
-                <div key={c._id} className="bg-slate-900 border border-white/5 p-4 rounded-xl space-y-2">
-                  <h4 className="font-bold text-xs text-white line-clamp-1">{c.title}</h4>
+                <div key={c._id} className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/5 p-4 rounded-xl space-y-2">
+                  <h4 className="font-bold text-xs text-slate-900 dark:text-white line-clamp-1">{c.title}</h4>
                   <div className="flex justify-between items-center text-[10px]">
                     <span className="text-emerald-400 font-bold">${c.prizes?.total?.toLocaleString()}</span>
                     <Link
@@ -303,14 +303,14 @@ export default function ParticipantDashboard(): JSX.Element {
               ))}
 
               {recommendedChallenges.length === 0 && (
-                <p className="text-xs text-white/40 text-center py-2">No matching recommendations found.</p>
+                <p className="text-xs text-slate-500 dark:text-white/40 text-center py-2">No matching recommendations found.</p>
               )}
             </div>
           </div>
 
           {/* Section: Recent Activity / Notifications */}
-          <div className="rounded-2xl border border-white/5 bg-white/5 p-6 backdrop-blur space-y-4">
-            <h3 className="font-bold text-sm uppercase tracking-wider text-white/50 flex items-center gap-2">
+          <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 shadow-sm dark:shadow-none p-6 backdrop-blur space-y-4">
+            <h3 className="font-bold text-sm uppercase tracking-wider text-slate-500 dark:text-white/50 flex items-center gap-2">
               <TrendingUp className="h-4 w-4 text-brand-primary" /> Recent Activity
             </h3>
             <div className="space-y-4">
@@ -320,9 +320,9 @@ export default function ParticipantDashboard(): JSX.Element {
                     <MessageSquare className="h-3.5 w-3.5" />
                   </div>
                   <div>
-                    <h5 className="font-semibold text-white/90">{activity.title}</h5>
-                    <p className="text-white/60 text-[11px]">{activity.description}</p>
-                    <span className="text-[10px] text-white/35 block mt-0.5">
+                    <h5 className="font-semibold text-slate-900 dark:text-white/90">{activity.title}</h5>
+                    <p className="text-slate-600 dark:text-white/60 text-[11px]">{activity.description}</p>
+                    <span className="text-[10px] text-slate-400 dark:text-white/35 block mt-0.5">
                       {new Date(activity.timestamp).toLocaleDateString()}
                     </span>
                   </div>
@@ -330,7 +330,7 @@ export default function ParticipantDashboard(): JSX.Element {
               ))}
 
               {recentActivity.length === 0 && (
-                <p className="text-xs text-white/40 text-center py-2">No recent activity.</p>
+                <p className="text-xs text-slate-500 dark:text-white/40 text-center py-2">No recent activity.</p>
               )}
             </div>
           </div>

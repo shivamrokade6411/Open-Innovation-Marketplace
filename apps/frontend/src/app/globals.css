@@ -4,10 +4,30 @@
 
 :root {
   color-scheme: light;
+  --bg-page: #f8fafc;
+  --bg-surface: #ffffff;
+  --bg-surface-muted: #f1f5f9;
+  --bg-elevated: rgba(255, 255, 255, 0.92);
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
+  --border-subtle: rgba(15, 23, 42, 0.1);
+  --border-strong: rgba(15, 23, 42, 0.18);
+  --brand-accent-start: #6366f1;
+  --brand-accent-end: #8b5cf6;
 }
 
 html.dark {
   color-scheme: dark;
+  --bg-page: #030b18;
+  --bg-surface: #0f172a;
+  --bg-surface-muted: #1e293b;
+  --bg-elevated: rgba(10, 14, 26, 0.92);
+  --text-primary: #f8fafc;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+  --border-subtle: rgba(255, 255, 255, 0.1);
+  --border-strong: rgba(255, 255, 255, 0.2);
 }
 
 ::-webkit-scrollbar {
@@ -18,15 +38,16 @@ html.dark {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(156, 163, 175, 0.28);
+  background: rgba(100, 116, 139, 0.35);
   border-radius: 4px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(156, 163, 175, 0.48);
+  background: rgba(100, 116, 139, 0.55);
 }
 
 body {
-  @apply bg-slate-50 text-slate-900 dark:bg-[#030b18] dark:text-slate-100 transition-colors duration-200;
+  background-color: var(--bg-page);
+  color: var(--text-primary);
   background-image: radial-gradient(circle at 12% 18%, rgba(99, 102, 241, 0.06), transparent 36%),
                     radial-gradient(circle at 82% 80%, rgba(6, 182, 212, 0.06), transparent 32%);
   min-height: 100vh;
@@ -36,4 +57,28 @@ body {
   background-image: radial-gradient(circle at 10% 20%, rgba(59, 130, 246, 0.16), transparent 36%),
                     radial-gradient(circle at 78% 78%, rgba(56, 189, 248, 0.10), transparent 32%),
                     linear-gradient(180deg, #020c18 0%, #061a2d 100%);
+}
+
+/* Reusable semantic helper classes */
+@layer components {
+  .theme-page {
+    background-color: var(--bg-page);
+    color: var(--text-primary);
+  }
+  .theme-surface {
+    background-color: var(--bg-surface);
+    color: var(--text-primary);
+    border-color: var(--border-subtle);
+  }
+  .theme-surface-muted {
+    background-color: var(--bg-surface-muted);
+    color: var(--text-secondary);
+    border-color: var(--border-subtle);
+  }
+}
+
+/* Ensure legacy dark-only pages adapt cleanly when switched to light mode */
+html:not(.dark) .oim-dark-section {
+  background-color: var(--bg-page) !important;
+  color: var(--text-primary) !important;
 }

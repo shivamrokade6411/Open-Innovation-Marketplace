@@ -167,7 +167,7 @@ export default function AdminPanelPage(): JSX.Element {
 
   if (!initialized) {
     return (
-      <div className="flex h-screen items-center justify-center bg-slate-950 text-white">
+      <div className="flex h-screen items-center justify-center bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white">
         <Loader2 className="h-8 w-8 text-indigo-500 animate-spin" />
       </div>
     );
@@ -176,7 +176,7 @@ export default function AdminPanelPage(): JSX.Element {
   // Double check authorization on client side (server endpoints also enforce adminOnly)
   if (!isAdmin) {
     return (
-      <div className="flex h-screen flex-col items-center justify-center text-center bg-slate-950 text-white space-y-4">
+      <div className="flex h-screen flex-col items-center justify-center text-center bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white space-y-4">
         <Lock className="h-16 w-16 text-red-500" />
         <h1 className="text-3xl font-black">Access Prohibited</h1>
         <p className="text-slate-400">Platform administration operations are restricted to admin users only.</p>
@@ -213,14 +213,14 @@ export default function AdminPanelPage(): JSX.Element {
   const normalUsersList = usersRes?.filter((u: any) => u.role === 'innovator') || [];
 
   return (
-    <div className="min-h-screen bg-slate-950 text-white px-6 py-12 md:px-12 lg:px-24">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white px-6 py-12 md:px-12 lg:px-24">
       {/* Title Header */}
-      <div className="flex justify-between items-center border-b border-white/5 pb-8 mb-10">
+      <div className="flex justify-between items-center border-b border-slate-200 dark:border-white/5 pb-8 mb-10">
         <div>
           <h1 className="text-3xl font-black tracking-tight flex items-center gap-2">
             <Shield className="h-8 w-8 text-brand-primary animate-pulse" /> Administration Center
           </h1>
-          <p className="text-white/60 text-sm mt-1">Verify partners, moderate submissions, track transactions, and manage articles.</p>
+          <p className="text-slate-600 dark:text-white/60 text-sm mt-1">Verify partners, moderate submissions, track transactions, and manage articles.</p>
         </div>
       </div>
 
@@ -242,7 +242,7 @@ export default function AdminPanelPage(): JSX.Element {
               className={`flex items-center gap-2 px-5 py-3 rounded-xl text-xs font-semibold border transition ${
                 isActive
                   ? 'bg-brand-primary border-brand-primary text-white shadow-lg'
-                  : 'bg-white/5 border-white/5 text-white/60 hover:text-white'
+                  : 'bg-white/5 border-slate-200 dark:border-white/5 text-white/60 hover:text-white'
               }`}
             >
               <Icon className="h-4 w-4" /> {tab.label}
@@ -263,12 +263,12 @@ export default function AdminPanelPage(): JSX.Element {
                 { label: 'Active Challenges', value: metrics.activeChallenges, max: metrics.challenges, icon: Briefcase, color: 'text-emerald-400' },
                 { label: 'Submissions', value: metrics.submissions, icon: FileText, color: 'text-blue-400' }
               ].map((stat) => (
-                <div key={stat.label} className="rounded-2xl border border-white/5 bg-white/5 p-6 backdrop-blur flex justify-between items-center">
+                <div key={stat.label} className="rounded-2xl border border-slate-200 dark:border-white/5 bg-slate-100/80 dark:bg-white/5 p-6 backdrop-blur flex justify-between items-center">
                   <div>
-                    <span className="text-xs text-white/50 block font-semibold uppercase tracking-wider mb-1">{stat.label}</span>
-                    <span className="text-2xl font-black text-white">
+                    <span className="text-xs text-slate-500 dark:text-white/50 block font-semibold uppercase tracking-wider mb-1">{stat.label}</span>
+                    <span className="text-2xl font-black text-slate-900 dark:text-white">
                       {stat.value}
-                      {stat.max !== undefined && <span className="text-sm text-white/40">/{stat.max}</span>}
+                      {stat.max !== undefined && <span className="text-sm text-slate-500 dark:text-white/40">/{stat.max}</span>}
                     </span>
                   </div>
                   <stat.icon className={`h-8 w-8 ${stat.color}`} />
@@ -278,8 +278,8 @@ export default function AdminPanelPage(): JSX.Element {
 
             <div className="grid gap-6 lg:grid-cols-2">
               {/* Signups over time */}
-              <div className="rounded-2xl border border-white/5 bg-white/5 p-6 backdrop-blur h-[350px]">
-                <h3 className="text-sm font-bold uppercase tracking-wider text-white/60 mb-6">User Signups & Submissions Growth</h3>
+              <div className="rounded-2xl border border-slate-200 dark:border-white/5 bg-slate-100/80 dark:bg-white/5 p-6 backdrop-blur h-[350px]">
+                <h3 className="text-sm font-bold uppercase tracking-wider text-slate-600 dark:text-white/60 mb-6">User Signups & Submissions Growth</h3>
                 <ResponsiveContainer width="100%" height="80%">
                   <AreaChart data={areaData}>
                     <XAxis dataKey="name" stroke="#ffffff30" style={{ fontSize: 10 }} />
@@ -292,8 +292,8 @@ export default function AdminPanelPage(): JSX.Element {
               </div>
 
               {/* User Roles Pie Chart */}
-              <div className="rounded-2xl border border-white/5 bg-white/5 p-6 backdrop-blur h-[350px] flex flex-col justify-between">
-                <h3 className="text-sm font-bold uppercase tracking-wider text-white/60">Registered User Roles Ratio</h3>
+              <div className="rounded-2xl border border-slate-200 dark:border-white/5 bg-slate-100/80 dark:bg-white/5 p-6 backdrop-blur h-[350px] flex flex-col justify-between">
+                <h3 className="text-sm font-bold uppercase tracking-wider text-slate-600 dark:text-white/60">Registered User Roles Ratio</h3>
                 <div className="h-[200px]">
                   <ResponsiveContainer width="100%" height="100%">
                     <PieChart>
@@ -306,7 +306,7 @@ export default function AdminPanelPage(): JSX.Element {
                     </PieChart>
                   </ResponsiveContainer>
                 </div>
-                <div className="flex justify-center gap-6 text-xs text-white/60">
+                <div className="flex justify-center gap-6 text-xs text-slate-600 dark:text-white/60">
                   <span className="flex items-center gap-1.5"><span className="h-3.5 w-3.5 rounded bg-brand-primary inline-block" /> Companies ({metrics.companies})</span>
                   <span className="flex items-center gap-1.5"><span className="h-3.5 w-3.5 rounded bg-cyan-500 inline-block" /> Innovators ({metrics.users - metrics.companies})</span>
                 </div>
@@ -317,11 +317,11 @@ export default function AdminPanelPage(): JSX.Element {
 
         {/* COMPANIES VERIFICATION TAB */}
         {activeTab === 'companies' && (
-          <div className="rounded-2xl border border-white/5 bg-white/5 p-6 backdrop-blur space-y-4">
+          <div className="rounded-2xl border border-slate-200 dark:border-white/5 bg-slate-100/80 dark:bg-white/5 p-6 backdrop-blur space-y-4">
             <h3 className="text-lg font-bold">Pending Company Approvals</h3>
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm text-white/80">
-                <thead className="bg-white/5 text-xs text-white/50 uppercase tracking-wider">
+              <table className="w-full text-left text-sm text-slate-700 dark:text-white/80">
+                <thead className="bg-slate-100/80 dark:bg-white/5 text-xs text-slate-500 dark:text-white/50 uppercase tracking-wider">
                   <tr>
                     <th className="px-6 py-4 rounded-l-xl">Name / Email</th>
                     <th className="px-6 py-4">Role</th>
@@ -329,12 +329,12 @@ export default function AdminPanelPage(): JSX.Element {
                     <th className="px-6 py-4 rounded-r-xl text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-white/5">
+                <tbody className="divide-y divide-slate-200 dark:divide-white/5">
                   {companiesList.map((user: any) => (
                     <tr key={user._id} className="hover:bg-white/[0.02] transition-colors">
                       <td className="px-6 py-4">
-                        <span className="font-bold text-white block">{user.name}</span>
-                        <span className="text-xs text-white/40">{user.email}</span>
+                        <span className="font-bold text-slate-900 dark:text-white block">{user.name}</span>
+                        <span className="text-xs text-slate-500 dark:text-white/40">{user.email}</span>
                       </td>
                       <td className="px-6 py-4 font-semibold capitalize text-purple-400">{user.role}</td>
                       <td className="px-6 py-4">
@@ -358,7 +358,7 @@ export default function AdminPanelPage(): JSX.Element {
                             Verify Partner
                           </button>
                         ) : (
-                          <span className="text-xs text-white/30">Verified</span>
+                          <span className="text-xs text-slate-400 dark:text-white/30">Verified</span>
                         )}
                       </td>
                     </tr>
@@ -366,7 +366,7 @@ export default function AdminPanelPage(): JSX.Element {
 
                   {companiesList.length === 0 && (
                     <tr>
-                      <td colSpan={4} className="text-center py-10 text-white/40 text-xs">
+                      <td colSpan={4} className="text-center py-10 text-slate-500 dark:text-white/40 text-xs">
                         No company profile applications.
                       </td>
                     </tr>
@@ -379,11 +379,11 @@ export default function AdminPanelPage(): JSX.Element {
 
         {/* CHALLENGE MODERATION TAB */}
         {activeTab === 'challenges' && (
-          <div className="rounded-2xl border border-white/5 bg-white/5 p-6 backdrop-blur space-y-4">
+          <div className="rounded-2xl border border-slate-200 dark:border-white/5 bg-slate-100/80 dark:bg-white/5 p-6 backdrop-blur space-y-4">
             <h3 className="text-lg font-bold">Challenge Moderation</h3>
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm text-white/80">
-                <thead className="bg-white/5 text-xs text-white/50 uppercase tracking-wider">
+              <table className="w-full text-left text-sm text-slate-700 dark:text-white/80">
+                <thead className="bg-slate-100/80 dark:bg-white/5 text-xs text-slate-500 dark:text-white/50 uppercase tracking-wider">
                   <tr>
                     <th className="px-6 py-4 rounded-l-xl">Title</th>
                     <th className="px-6 py-4">Category</th>
@@ -391,11 +391,11 @@ export default function AdminPanelPage(): JSX.Element {
                     <th className="px-6 py-4 rounded-r-xl text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-white/5">
+                <tbody className="divide-y divide-slate-200 dark:divide-white/5">
                   {(challengesRes || []).map((c: any) => (
                     <tr key={c._id} className="hover:bg-white/[0.02] transition-colors">
-                      <td className="px-6 py-4 font-bold text-white max-w-sm truncate">{c.title}</td>
-                      <td className="px-6 py-4 capitalize text-white/60">{c.category}</td>
+                      <td className="px-6 py-4 font-bold text-slate-900 dark:text-white max-w-sm truncate">{c.title}</td>
+                      <td className="px-6 py-4 capitalize text-slate-600 dark:text-white/60">{c.category}</td>
                       <td className="px-6 py-4 font-semibold capitalize text-brand-primary">{c.status}</td>
                       <td className="px-6 py-4 text-right flex justify-end gap-2">
                         {c.status === 'active' ? (
@@ -432,11 +432,11 @@ export default function AdminPanelPage(): JSX.Element {
 
         {/* PAYMENTS/ESCROWS TAB */}
         {activeTab === 'payments' && (
-          <div className="rounded-2xl border border-white/5 bg-white/5 p-6 backdrop-blur space-y-4">
+          <div className="rounded-2xl border border-slate-200 dark:border-white/5 bg-slate-100/80 dark:bg-white/5 p-6 backdrop-blur space-y-4">
             <h3 className="text-lg font-bold">Stripe Escrows & Payments History</h3>
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm text-white/80">
-                <thead className="bg-white/5 text-xs text-white/50 uppercase tracking-wider">
+              <table className="w-full text-left text-sm text-slate-700 dark:text-white/80">
+                <thead className="bg-slate-100/80 dark:bg-white/5 text-xs text-slate-500 dark:text-white/50 uppercase tracking-wider">
                   <tr>
                     <th className="px-6 py-4 rounded-l-xl">Transaction / User</th>
                     <th className="px-6 py-4">Type</th>
@@ -445,14 +445,14 @@ export default function AdminPanelPage(): JSX.Element {
                     <th className="px-6 py-4 rounded-r-xl text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-white/5">
+                <tbody className="divide-y divide-slate-200 dark:divide-white/5">
                   {(paymentsRes || []).map((p: any) => (
                     <tr key={p._id} className="hover:bg-white/[0.02] transition-colors">
                       <td className="px-6 py-4">
-                        <span className="font-bold text-white block">{p.gatewayOrderId || p._id}</span>
-                        <span className="text-xs text-white/40">{p.userId?.name || 'Partner'}</span>
+                        <span className="font-bold text-slate-900 dark:text-white block">{p.gatewayOrderId || p._id}</span>
+                        <span className="text-xs text-slate-500 dark:text-white/40">{p.userId?.name || 'Partner'}</span>
                       </td>
-                      <td className="px-6 py-4 capitalize text-white/60">{p.type}</td>
+                      <td className="px-6 py-4 capitalize text-slate-600 dark:text-white/60">{p.type}</td>
                       <td className="px-6 py-4 font-semibold capitalize text-brand-primary">{p.status}</td>
                       <td className="px-6 py-4 font-black text-emerald-400">${p.amount}</td>
                       <td className="px-6 py-4 text-right">
@@ -464,7 +464,7 @@ export default function AdminPanelPage(): JSX.Element {
                             Release Prize
                           </button>
                         ) : (
-                          <span className="text-xs text-white/30 capitalize">{p.status}</span>
+                          <span className="text-xs text-slate-400 dark:text-white/30 capitalize">{p.status}</span>
                         )}
                       </td>
                     </tr>
@@ -472,7 +472,7 @@ export default function AdminPanelPage(): JSX.Element {
 
                   {(!paymentsRes || paymentsRes.length === 0) && (
                     <tr>
-                      <td colSpan={5} className="text-center py-10 text-white/40 text-xs">
+                      <td colSpan={5} className="text-center py-10 text-slate-500 dark:text-white/40 text-xs">
                         No transactions found.
                       </td>
                     </tr>
@@ -485,51 +485,51 @@ export default function AdminPanelPage(): JSX.Element {
 
         {/* CMS BLOG COMPOSER TAB */}
         {activeTab === 'blog' && (
-          <div className="rounded-2xl border border-white/5 bg-white/5 p-8 backdrop-blur space-y-6 max-w-3xl mx-auto">
-            <h3 className="text-lg font-bold flex items-center gap-2 border-b border-white/5 pb-4">
+          <div className="rounded-2xl border border-slate-200 dark:border-white/5 bg-slate-100/80 dark:bg-white/5 p-8 backdrop-blur space-y-6 max-w-3xl mx-auto">
+            <h3 className="text-lg font-bold flex items-center gap-2 border-b border-slate-200 dark:border-white/5 pb-4">
               <Plus className="h-5 w-5 text-brand-primary" /> Redact and Publish CMS Blog Article
             </h3>
 
             <div className="grid gap-6 md:grid-cols-2">
               <div>
-                <label className="text-xs text-white/50 block mb-2 font-semibold">Article Title</label>
+                <label className="text-xs text-slate-500 dark:text-white/50 block mb-2 font-semibold">Article Title</label>
                 <input
                   type="text"
                   value={blogTitle}
                   onChange={(e) => setBlogTitle(e.target.value)}
                   placeholder="e.g. Navigating AI Hackathons"
-                  className="w-full rounded-xl bg-slate-900 border border-white/10 px-4 py-3 text-sm focus:outline-none focus:border-brand-primary text-white"
+                  className="w-full rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 px-4 py-3 text-sm focus:outline-none focus:border-brand-primary text-slate-900 dark:text-white"
                 />
               </div>
 
               <div>
-                <label className="text-xs text-white/50 block mb-2 font-semibold">Slug Handle</label>
+                <label className="text-xs text-slate-500 dark:text-white/50 block mb-2 font-semibold">Slug Handle</label>
                 <input
                   type="text"
                   value={blogSlug}
                   onChange={(e) => setBlogSlug(e.target.value)}
                   placeholder="e.g. navigating-ai-hackathons"
-                  className="w-full rounded-xl bg-slate-900 border border-white/10 px-4 py-3 text-sm focus:outline-none focus:border-brand-primary text-white"
+                  className="w-full rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 px-4 py-3 text-sm focus:outline-none focus:border-brand-primary text-slate-900 dark:text-white"
                 />
               </div>
 
               <div>
-                <label className="text-xs text-white/50 block mb-2 font-semibold">Author</label>
+                <label className="text-xs text-slate-500 dark:text-white/50 block mb-2 font-semibold">Author</label>
                 <input
                   type="text"
                   value={blogAuthor}
                   onChange={(e) => setBlogAuthor(e.target.value)}
                   placeholder="e.g. Alice Editor"
-                  className="w-full rounded-xl bg-slate-900 border border-white/10 px-4 py-3 text-sm focus:outline-none focus:border-brand-primary text-white"
+                  className="w-full rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 px-4 py-3 text-sm focus:outline-none focus:border-brand-primary text-slate-900 dark:text-white"
                 />
               </div>
 
               <div>
-                <label className="text-xs text-white/50 block mb-2 font-semibold">Category</label>
+                <label className="text-xs text-slate-500 dark:text-white/50 block mb-2 font-semibold">Category</label>
                 <select
                   value={blogCategory}
                   onChange={(e) => setBlogCategory(e.target.value)}
-                  className="w-full rounded-xl bg-slate-900 border border-white/10 px-4 py-3 text-sm focus:outline-none focus:border-brand-primary text-white"
+                  className="w-full rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 px-4 py-3 text-sm focus:outline-none focus:border-brand-primary text-slate-900 dark:text-white"
                 >
                   <option value="Ecosystem">Ecosystem</option>
                   <option value="Guides">Guides</option>
@@ -539,35 +539,35 @@ export default function AdminPanelPage(): JSX.Element {
               </div>
 
               <div className="md:col-span-2">
-                <label className="text-xs text-white/50 block mb-2 font-semibold">Excerpt / Snippet Summary</label>
+                <label className="text-xs text-slate-500 dark:text-white/50 block mb-2 font-semibold">Excerpt / Snippet Summary</label>
                 <input
                   type="text"
                   value={blogExcerpt}
                   onChange={(e) => setBlogExcerpt(e.target.value)}
                   placeholder="Provide a single-sentence overview of the article content."
-                  className="w-full rounded-xl bg-slate-900 border border-white/10 px-4 py-3 text-sm focus:outline-none focus:border-brand-primary text-white"
+                  className="w-full rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 px-4 py-3 text-sm focus:outline-none focus:border-brand-primary text-slate-900 dark:text-white"
                 />
               </div>
 
               <div className="md:col-span-2">
-                <label className="text-xs text-white/50 block mb-2 font-semibold">Tags (Comma-separated)</label>
+                <label className="text-xs text-slate-500 dark:text-white/50 block mb-2 font-semibold">Tags (Comma-separated)</label>
                 <input
                   type="text"
                   value={blogTags}
                   onChange={(e) => setBlogTags(e.target.value)}
                   placeholder="e.g. AI, hackathon, guidelines"
-                  className="w-full rounded-xl bg-slate-900 border border-white/10 px-4 py-3 text-sm focus:outline-none focus:border-brand-primary text-white"
+                  className="w-full rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 px-4 py-3 text-sm focus:outline-none focus:border-brand-primary text-slate-900 dark:text-white"
                 />
               </div>
 
               <div className="md:col-span-2">
-                <label className="text-xs text-white/50 block mb-2 font-semibold">Article Content (MDX / Markdown format)</label>
+                <label className="text-xs text-slate-500 dark:text-white/50 block mb-2 font-semibold">Article Content (MDX / Markdown format)</label>
                 <textarea
                   value={blogContent}
                   onChange={(e) => setBlogContent(e.target.value)}
                   rows={8}
                   placeholder="Compose article body here..."
-                  className="w-full rounded-xl bg-slate-900 border border-white/10 px-4 py-3 text-sm focus:outline-none focus:border-brand-primary text-white"
+                  className="w-full rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 px-4 py-3 text-sm focus:outline-none focus:border-brand-primary text-slate-900 dark:text-white"
                 />
               </div>
             </div>

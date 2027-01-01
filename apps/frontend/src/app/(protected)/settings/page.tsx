@@ -97,7 +97,7 @@ export default function SettingsPage(): JSX.Element {
 
   if (isLoading || !user) {
     return (
-      <div className="flex min-h-[70vh] flex-col items-center justify-center text-white">
+      <div className="flex min-h-[70vh] flex-col items-center justify-center text-slate-900 dark:text-white">
         <Loader2 className="h-9 w-9 text-purple-500 animate-spin" />
         <p className="mt-4 text-sm font-medium text-slate-400">Loading settings...</p>
       </div>
@@ -105,11 +105,11 @@ export default function SettingsPage(): JSX.Element {
   }
 
   return (
-    <div className="min-h-screen bg-[#0a0a0f] text-slate-100 py-12 px-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-slate-50 dark:bg-[#0a0a0f] text-slate-900 dark:text-slate-100 py-12 px-4 sm:px-6 lg:px-8">
       <div className="max-w-4xl mx-auto space-y-8">
         {/* Header */}
         <div>
-          <h1 className="text-3xl font-black tracking-tight text-white flex items-center gap-3">
+          <h1 className="text-3xl font-black tracking-tight text-slate-900 dark:text-white flex items-center gap-3">
             <span className="bg-gradient-to-r from-purple-400 to-blue-500 bg-clip-text text-transparent">
               Account Settings
             </span>
@@ -120,8 +120,8 @@ export default function SettingsPage(): JSX.Element {
         </div>
 
         {/* Profile Card */}
-        <div className="rounded-2xl border border-white/10 bg-slate-900/60 backdrop-blur-xl p-6 sm:p-8 shadow-2xl space-y-8">
-          <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6 pb-8 border-b border-white/10">
+        <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white/90 dark:bg-slate-900/60 backdrop-blur-xl p-6 sm:p-8 shadow-2xl space-y-8">
+          <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6 pb-8 border-b border-slate-200 dark:border-white/10">
             <div className="relative group">
               <Avatar
                 src={avatarUrl || user.avatar || (user as any).avatarUrl}
@@ -133,7 +133,7 @@ export default function SettingsPage(): JSX.Element {
               />
             </div>
             <div className="text-center sm:text-left space-y-1">
-              <h2 className="text-xl font-bold text-white flex items-center justify-center sm:justify-start gap-2">
+              <h2 className="text-xl font-bold text-slate-900 dark:text-white flex items-center justify-center sm:justify-start gap-2">
                 {user.name}
                 <span className="text-xs px-2.5 py-0.5 rounded-full font-semibold uppercase tracking-wider bg-purple-500/20 text-purple-300 border border-purple-500/30">
                   {user.role}
@@ -150,7 +150,7 @@ export default function SettingsPage(): JSX.Element {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {/* Full Name */}
               <div className="space-y-2">
-                <label className="block text-sm font-semibold text-slate-300">
+                <label className="block text-sm font-semibold text-slate-600 dark:text-slate-300">
                   Full Name
                 </label>
                 <div className="relative">
@@ -160,7 +160,7 @@ export default function SettingsPage(): JSX.Element {
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="e.g. John Doe"
-                    className="pl-10 bg-slate-950/70 border-white/10 text-white placeholder:text-slate-500 focus:border-purple-500"
+                    className="pl-10 bg-white dark:bg-slate-950/70 border-slate-200 dark:border-white/10 text-slate-900 dark:text-white placeholder:text-slate-500 focus:border-purple-500"
                     required
                   />
                 </div>
@@ -168,7 +168,7 @@ export default function SettingsPage(): JSX.Element {
 
               {/* Email (Read only) */}
               <div className="space-y-2">
-                <label className="block text-sm font-semibold text-slate-300">
+                <label className="block text-sm font-semibold text-slate-600 dark:text-slate-300">
                   Email Address
                 </label>
                 <div className="relative">
@@ -177,7 +177,7 @@ export default function SettingsPage(): JSX.Element {
                     type="email"
                     value={user.email}
                     disabled
-                    className="pl-10 bg-slate-950/40 border-white/5 text-slate-400 cursor-not-allowed"
+                    className="pl-10 bg-slate-100 dark:bg-slate-950/40 border-slate-200 dark:border-white/5 text-slate-400 cursor-not-allowed"
                   />
                 </div>
               </div>
@@ -185,7 +185,7 @@ export default function SettingsPage(): JSX.Element {
 
             {/* Avatar URL */}
             <div className="space-y-2">
-              <label className="block text-sm font-semibold text-slate-300 flex items-center justify-between">
+              <label className="block text-sm font-semibold text-slate-600 dark:text-slate-300 flex items-center justify-between">
                 <span>Avatar Image URL</span>
                 <span className="text-xs font-normal text-slate-500">Optional</span>
               </label>
@@ -196,7 +196,7 @@ export default function SettingsPage(): JSX.Element {
                   value={avatarUrl}
                   onChange={(e) => setAvatarUrl(e.target.value)}
                   placeholder="https://example.com/avatar.jpg"
-                  className="pl-10 bg-slate-950/70 border-white/10 text-white placeholder:text-slate-500 focus:border-purple-500"
+                  className="pl-10 bg-white dark:bg-slate-950/70 border-slate-200 dark:border-white/10 text-slate-900 dark:text-white placeholder:text-slate-500 focus:border-purple-500"
                 />
               </div>
               <p className="text-xs text-slate-500">
@@ -206,7 +206,7 @@ export default function SettingsPage(): JSX.Element {
 
             {/* Bio */}
             <div className="space-y-2">
-              <label className="block text-sm font-semibold text-slate-300 flex items-center justify-between">
+              <label className="block text-sm font-semibold text-slate-600 dark:text-slate-300 flex items-center justify-between">
                 <span>Bio / Summary</span>
                 <span className="text-xs font-normal text-slate-500">Optional</span>
               </label>
@@ -215,12 +215,12 @@ export default function SettingsPage(): JSX.Element {
                 onChange={(e) => setBio(e.target.value)}
                 rows={3}
                 placeholder="A brief overview about you or your work..."
-                className="w-full px-4 py-2.5 rounded-xl bg-slate-950/70 border border-white/10 text-white placeholder:text-slate-500 focus:outline-none focus:border-purple-500 transition-colors text-sm"
+                className="w-full px-4 py-2.5 rounded-xl bg-white dark:bg-slate-950/70 border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white placeholder:text-slate-500 focus:outline-none focus:border-purple-500 transition-colors text-sm"
               />
             </div>
 
             {/* Action Buttons */}
-            <div className="flex items-center justify-end gap-3 pt-4 border-t border-white/10">
+            <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-200 dark:border-white/10">
               <Button
                 type="submit"
                 disabled={isSaving}
@@ -245,9 +245,9 @@ export default function SettingsPage(): JSX.Element {
         </div>
 
         {/* Security / Change Password Card */}
-        <div className="rounded-2xl border border-white/10 bg-slate-900/60 backdrop-blur-xl p-6 sm:p-8 shadow-2xl space-y-6">
+        <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white/90 dark:bg-slate-900/60 backdrop-blur-xl p-6 sm:p-8 shadow-2xl space-y-6">
           <div>
-            <h2 className="text-xl font-bold text-white flex items-center gap-2">
+            <h2 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <Lock className="h-5 w-5 text-indigo-400" /> Security & Password
             </h2>
             <p className="mt-1 text-xs text-slate-400">
@@ -256,34 +256,34 @@ export default function SettingsPage(): JSX.Element {
           </div>
           <form onSubmit={(e) => void handlePasswordChange(e)} className="space-y-4">
             <div className="space-y-1.5">
-              <label className="block text-sm font-medium text-slate-300">Current Password</label>
+              <label className="block text-sm font-medium text-slate-600 dark:text-slate-300">Current Password</label>
               <Input
                 type="password"
                 value={currentPassword}
                 onChange={(e) => setCurrentPassword(e.target.value)}
                 placeholder="Enter current password"
-                className="bg-slate-950/70 border-white/10 text-white"
+                className="bg-white dark:bg-slate-950/70 border-slate-200 dark:border-white/10 text-slate-900 dark:text-white"
               />
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <label className="block text-sm font-medium text-slate-300">New Password</label>
+                <label className="block text-sm font-medium text-slate-600 dark:text-slate-300">New Password</label>
                 <Input
                   type="password"
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   placeholder="Min 8 characters"
-                  className="bg-slate-950/70 border-white/10 text-white"
+                  className="bg-white dark:bg-slate-950/70 border-slate-200 dark:border-white/10 text-slate-900 dark:text-white"
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="block text-sm font-medium text-slate-300">Confirm New Password</label>
+                <label className="block text-sm font-medium text-slate-600 dark:text-slate-300">Confirm New Password</label>
                 <Input
                   type="password"
                   value={confirmNewPassword}
                   onChange={(e) => setConfirmNewPassword(e.target.value)}
                   placeholder="Repeat new password"
-                  className="bg-slate-950/70 border-white/10 text-white"
+                  className="bg-white dark:bg-slate-950/70 border-slate-200 dark:border-white/10 text-slate-900 dark:text-white"
                 />
               </div>
             </div>

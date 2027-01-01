@@ -67,7 +67,7 @@ export function Countdown({ deadline }: CountdownProps): JSX.Element {
           <div className="text-xl font-black text-brand-primary tracking-tight">
             {String(block.value).padStart(2, '0')}
           </div>
-          <div className="text-[10px] text-white/40 uppercase tracking-wider font-bold mt-0.5">
+          <div className="text-[10px] text-slate-500 dark:text-white/40 uppercase tracking-wider font-bold mt-0.5">
             {block.label}
           </div>
         </div>

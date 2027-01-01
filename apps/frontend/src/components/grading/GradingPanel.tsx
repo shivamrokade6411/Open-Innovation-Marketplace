@@ -89,7 +89,7 @@ export default function GradingPanel({ submissionId, onGradeClick }: GradingPane
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h3 className="text-xl font-bold text-white flex items-center gap-2">
+          <h3 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
             <Sparkles className="h-5 w-5 text-purple-400" />
             AI Grading Results
           </h3>
@@ -136,14 +136,14 @@ export default function GradingPanel({ submissionId, onGradeClick }: GradingPane
             className="p-6 bg-gradient-to-r from-purple-600/10 to-cyan-600/10 border border-purple-500/20 rounded-lg"
           >
             <div className="flex items-center justify-between mb-4">
-              <h4 className="font-semibold text-white">Overall Score</h4>
+              <h4 className="font-semibold text-slate-900 dark:text-white">Overall Score</h4>
               <span className="text-xs text-slate-400">
                 {(result.processingTime / 1000).toFixed(1)}s analysis
               </span>
             </div>
             <div className="flex items-end gap-4">
               <div className="flex-1">
-                <div className="relative h-2 bg-slate-700 rounded-full overflow-hidden">
+                <div className="relative h-2 bg-slate-100 dark:bg-slate-700 rounded-full overflow-hidden">
                   <motion.div
                     initial={{ width: 0 }}
                     animate={{ width: `${result.overallScore}%` }}
@@ -154,7 +154,7 @@ export default function GradingPanel({ submissionId, onGradeClick }: GradingPane
                 <p className="text-xs text-slate-400 mt-2">{result.summary}</p>
               </div>
               <div className="text-right">
-                <div className="text-4xl font-bold text-white">{result.overallScore}</div>
+                <div className="text-4xl font-bold text-slate-900 dark:text-white">{result.overallScore}</div>
                 <div className="text-xs text-slate-400">/100</div>
               </div>
             </div>
@@ -177,8 +177,8 @@ export default function GradingPanel({ submissionId, onGradeClick }: GradingPane
                 <Card className="p-4 text-center">
                   <div className="text-2xl mb-2">{item.icon}</div>
                   <p className="text-xs text-slate-400 mb-2">{item.label}</p>
-                  <div className="text-2xl font-bold text-white mb-2">{item.score}</div>
-                  <div className="h-1 bg-slate-700 rounded-full overflow-hidden">
+                  <div className="text-2xl font-bold text-slate-900 dark:text-white mb-2">{item.score}</div>
+                  <div className="h-1 bg-slate-100 dark:bg-slate-700 rounded-full overflow-hidden">
                     <motion.div
                       initial={{ width: 0 }}
                       animate={{ width: `${item.score}%` }}
@@ -199,13 +199,13 @@ export default function GradingPanel({ submissionId, onGradeClick }: GradingPane
               transition={{ delay: 0.4 }}
             >
               <Card className="p-4 border-green-500/20">
-                <h4 className="font-semibold text-white flex items-center gap-2 mb-3">
+                <h4 className="font-semibold text-slate-900 dark:text-white flex items-center gap-2 mb-3">
                   <CheckCircle className="h-4 w-4 text-green-400" />
                   Strengths
                 </h4>
                 <div className="space-y-2">
                   {result.strengths.map((strength, i) => (
-                    <div key={i} className="flex gap-2 text-sm text-slate-300">
+                    <div key={i} className="flex gap-2 text-sm text-slate-600 dark:text-slate-300">
                       <span className="text-green-400 flex-shrink-0">✓</span>
                       {strength}
                     </div>
@@ -223,13 +223,13 @@ export default function GradingPanel({ submissionId, onGradeClick }: GradingPane
               transition={{ delay: 0.5 }}
             >
               <Card className="p-4 border-red-500/20">
-                <h4 className="font-semibold text-white flex items-center gap-2 mb-3">
+                <h4 className="font-semibold text-slate-900 dark:text-white flex items-center gap-2 mb-3">
                   <AlertTriangle className="h-4 w-4 text-red-400" />
                   Vulnerabilities & Issues
                 </h4>
                 <div className="space-y-2">
                   {result.vulnerabilities.map((vuln, i) => (
-                    <div key={i} className="flex gap-2 text-sm text-slate-300">
+                    <div key={i} className="flex gap-2 text-sm text-slate-600 dark:text-slate-300">
                       <span className="text-red-400 flex-shrink-0">⚠</span>
                       {vuln}
                     </div>
@@ -247,13 +247,13 @@ export default function GradingPanel({ submissionId, onGradeClick }: GradingPane
               transition={{ delay: 0.6 }}
             >
               <Card className="p-4 border-blue-500/20">
-                <h4 className="font-semibold text-white flex items-center gap-2 mb-3">
+                <h4 className="font-semibold text-slate-900 dark:text-white flex items-center gap-2 mb-3">
                   <BarChart3 className="h-4 w-4 text-blue-400" />
                   Recommendations
                 </h4>
                 <div className="space-y-2">
                   {result.recommendations.map((rec, i) => (
-                    <div key={i} className="flex gap-2 text-sm text-slate-300">
+                    <div key={i} className="flex gap-2 text-sm text-slate-600 dark:text-slate-300">
                       <span className="text-blue-400 flex-shrink-0">{i + 1}.</span>
                       {rec}
                     </div>
@@ -268,7 +268,7 @@ export default function GradingPanel({ submissionId, onGradeClick }: GradingPane
             onClick={triggerGrading}
             disabled={isGrading}
             variant="outline"
-            className="w-full text-slate-300"
+            className="w-full text-slate-600 dark:text-slate-300"
           >
             {isGrading ? 'Regrading...' : 'Regrade Submission'}
           </Button>

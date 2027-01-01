@@ -174,7 +174,7 @@ export default async function CompanyProfilePage({ params }: PageProps): Promise
 
   if (fetchError || !companyData) {
     return (
-      <main className="mx-auto max-w-xl px-4 py-24 text-center flex flex-col items-center justify-center min-h-[60vh] text-white">
+      <main className="mx-auto max-w-xl px-4 py-24 text-center flex flex-col items-center justify-center min-h-[60vh] text-slate-900 dark:text-white">
         <Building2 className="h-16 w-16 text-slate-500 mb-4" />
         <h1 className="text-3xl font-extrabold">Company Profile Not Found</h1>
         <p className="mt-4 text-slate-400">
@@ -203,12 +203,12 @@ export default async function CompanyProfilePage({ params }: PageProps): Promise
     .toUpperCase();
 
   return (
-    <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 text-white space-y-8">
+    <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 text-slate-900 dark:text-white space-y-8">
       {/* Back Button */}
       <div>
         <Link
           href="/companies"
-          className="inline-flex items-center gap-x-1.5 text-sm font-medium text-slate-450 hover:text-white transition-colors"
+          className="inline-flex items-center gap-x-1.5 text-sm font-medium text-slate-450 hover:text-slate-900 dark:hover:text-white transition-colors"
         >
           <ArrowLeft className="h-4 w-4" />
           Back to Directory
@@ -216,14 +216,14 @@ export default async function CompanyProfilePage({ params }: PageProps): Promise
       </div>
 
       {/* Cover and header block */}
-      <div className="relative rounded-3xl overflow-hidden border border-white/5 bg-slate-900 shadow-2xl">
+      <div className="relative rounded-3xl overflow-hidden border border-slate-200 dark:border-white/5 bg-white dark:bg-slate-900 shadow-2xl">
         {/* Cover Image or Gradient fallback */}
         {company.cover ? (
           <div className="h-48 w-full overflow-hidden">
             <img src={company.cover} alt="Cover image" className="h-full w-full object-cover opacity-75" />
           </div>
         ) : (
-          <div className="h-48 w-full bg-gradient-to-r from-brand-primary/20 via-purple-950/20 to-slate-900" />
+          <div className="h-48 w-full bg-gradient-to-r from-brand-primary/20 via-purple-950/20 to-slate-50 dark:to-slate-900" />
         )}
 
         {/* Profile details block */}
@@ -244,7 +244,7 @@ export default async function CompanyProfilePage({ params }: PageProps): Promise
           {/* Info details */}
           <div className="flex-1 text-center sm:text-left space-y-2 pb-2">
             <div className="flex flex-wrap items-center justify-center sm:justify-start gap-3">
-              <h1 className="text-3xl font-black tracking-tight text-white">{company.companyName}</h1>
+              <h1 className="text-3xl font-black tracking-tight text-slate-900 dark:text-white">{company.companyName}</h1>
               {company.verificationStatus === 'verified' && (
                 <span className="inline-flex items-center gap-x-1 rounded-full bg-brand-primary/20 px-2.5 py-0.5 text-xs font-semibold text-brand-primary border border-brand-primary/30">
                   <CheckCircle2 className="h-3 w-3" />
@@ -253,7 +253,7 @@ export default async function CompanyProfilePage({ params }: PageProps): Promise
               )}
             </div>
 
-            <div className="flex flex-wrap items-center justify-center sm:justify-start gap-x-4 gap-y-1 text-sm text-white/60">
+            <div className="flex flex-wrap items-center justify-center sm:justify-start gap-x-4 gap-y-1 text-sm text-slate-600 dark:text-white/60">
               <span className="inline-flex items-center gap-1">
                 <Building2 className="h-4 w-4 text-brand-primary" /> {company.industry || 'Tech / Innovation'}
               </span>
@@ -270,9 +270,9 @@ export default async function CompanyProfilePage({ params }: PageProps): Promise
         {/* Left Side: About & Challenges */}
         <div className="lg:col-span-2 space-y-8">
           {/* About Section */}
-          <div className="rounded-2xl border border-white/5 bg-white/5 p-6 backdrop-blur space-y-3">
+          <div className="rounded-2xl border border-slate-200 dark:border-white/5 bg-slate-100/80 dark:bg-white/5 p-6 backdrop-blur space-y-3">
             <h2 className="text-xl font-bold">About</h2>
-            <p className="text-white/70 text-sm leading-relaxed whitespace-pre-line">
+            <p className="text-slate-600 dark:text-white/70 text-sm leading-relaxed whitespace-pre-line">
               {company.description || 'No description provided by the company.'}
             </p>
           </div>
@@ -288,16 +288,16 @@ export default async function CompanyProfilePage({ params }: PageProps): Promise
                 {activeChallenges.map((challenge) => (
                   <div
                     key={challenge._id}
-                    className="p-5 rounded-2xl border border-white/5 bg-white/5 hover:bg-white/10 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 transition"
+                    className="p-5 rounded-2xl border border-slate-200 dark:border-white/5 bg-slate-100/80 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 transition"
                   >
                     <div>
                       <span className="bg-brand-primary/20 text-brand-primary text-[10px] font-bold px-2 py-0.5 rounded uppercase">
                         {challenge.category}
                       </span>
-                      <h3 className="font-bold text-base text-white mt-2">{challenge.title}</h3>
-                      <p className="text-xs text-white/50 line-clamp-1 mt-1">{challenge.description}</p>
+                      <h3 className="font-bold text-base text-slate-900 dark:text-white mt-2">{challenge.title}</h3>
+                      <p className="text-xs text-slate-500 dark:text-white/50 line-clamp-1 mt-1">{challenge.description}</p>
                     </div>
-                    <div className="flex sm:flex-col items-center sm:items-end gap-4 sm:gap-2 w-full sm:w-auto justify-between border-t border-white/5 sm:border-0 pt-3 sm:pt-0">
+                    <div className="flex sm:flex-col items-center sm:items-end gap-4 sm:gap-2 w-full sm:w-auto justify-between border-t border-slate-200 dark:border-white/5 sm:border-0 pt-3 sm:pt-0">
                       {challenge.prizes.total && (
                         <span className="text-emerald-400 font-black text-sm flex items-center">
                           <DollarSign className="h-3.5 w-3.5" /> {challenge.prizes.total.toLocaleString()}
@@ -305,7 +305,7 @@ export default async function CompanyProfilePage({ params }: PageProps): Promise
                       )}
                       <Link
                         href={`/challenges/${challenge._id}`}
-                        className="rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 px-4 py-2 text-xs font-semibold flex items-center gap-1"
+                        className="rounded-xl bg-slate-100/80 dark:bg-white/5 border border-slate-200 dark:border-white/10 hover:bg-slate-200 dark:hover:bg-white/10 px-4 py-2 text-xs font-semibold flex items-center gap-1"
                       >
                         View Challenge <ArrowUpRight className="h-3 w-3" />
                       </Link>
@@ -314,7 +314,7 @@ export default async function CompanyProfilePage({ params }: PageProps): Promise
                 ))}
               </div>
             ) : (
-              <p className="text-sm text-white/40 italic py-2">No active challenges acceptor.</p>
+              <p className="text-sm text-slate-500 dark:text-white/40 italic py-2">No active challenges acceptor.</p>
             )}
           </div>
 
@@ -329,18 +329,18 @@ export default async function CompanyProfilePage({ params }: PageProps): Promise
                 {completedChallenges.map((challenge) => (
                   <div
                     key={challenge._id}
-                    className="p-5 rounded-2xl border border-white/5 bg-white/5 hover:bg-white/10 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 transition opacity-80"
+                    className="p-5 rounded-2xl border border-slate-200 dark:border-white/5 bg-slate-100/80 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 transition opacity-80"
                   >
                     <div>
-                      <span className="bg-white/10 text-white/60 text-[10px] font-bold px-2 py-0.5 rounded uppercase">
+                      <span className="bg-slate-200/70 dark:bg-white/10 text-slate-600 dark:text-white/60 text-[10px] font-bold px-2 py-0.5 rounded uppercase">
                         Closed
                       </span>
-                      <h3 className="font-bold text-base text-white/90 mt-2">{challenge.title}</h3>
-                      <p className="text-xs text-white/40 line-clamp-1 mt-1">{challenge.description}</p>
+                      <h3 className="font-bold text-base text-slate-900 dark:text-white/90 mt-2">{challenge.title}</h3>
+                      <p className="text-xs text-slate-500 dark:text-white/40 line-clamp-1 mt-1">{challenge.description}</p>
                     </div>
                     <Link
                       href={`/challenges/${challenge._id}`}
-                      className="rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 px-4 py-2 text-xs font-semibold flex items-center gap-1 shrink-0"
+                      className="rounded-xl bg-slate-100/80 dark:bg-white/5 border border-slate-200 dark:border-white/10 hover:bg-slate-200 dark:hover:bg-white/10 px-4 py-2 text-xs font-semibold flex items-center gap-1 shrink-0"
                     >
                       View Details
                     </Link>
@@ -348,7 +348,7 @@ export default async function CompanyProfilePage({ params }: PageProps): Promise
                 ))}
               </div>
             ) : (
-              <p className="text-sm text-white/40 italic py-2">No past completed challenges.</p>
+              <p className="text-sm text-slate-500 dark:text-white/40 italic py-2">No past completed challenges.</p>
             )}
           </div>
         </div>
@@ -356,23 +356,23 @@ export default async function CompanyProfilePage({ params }: PageProps): Promise
         {/* Right Side: Resources, Stats, and Winners */}
         <div className="space-y-8">
           {/* Resources */}
-          <div className="rounded-2xl border border-white/5 bg-white/5 p-6 backdrop-blur space-y-4">
-            <h3 className="font-bold text-sm uppercase tracking-wider text-white/50">Resources</h3>
+          <div className="rounded-2xl border border-slate-200 dark:border-white/5 bg-slate-100/80 dark:bg-white/5 p-6 backdrop-blur space-y-4">
+            <h3 className="font-bold text-sm uppercase tracking-wider text-slate-500 dark:text-white/50">Resources</h3>
             <div className="space-y-3">
               {company.website ? (
                 <a
                   href={company.website}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex items-center justify-between p-3 rounded-xl border border-white/5 bg-slate-900/60 hover:bg-slate-900 hover:border-brand-primary/30 transition text-xs font-semibold"
+                  className="flex items-center justify-between p-3 rounded-xl border border-slate-200 dark:border-white/5 bg-white/90 dark:bg-slate-900/60 hover:bg-slate-900 hover:border-brand-primary/30 transition text-xs font-semibold"
                 >
                   <span className="flex items-center gap-2">
                     <Globe className="h-4 w-4 text-brand-primary" /> Official Website
                   </span>
-                  <ArrowUpRight className="h-3.5 w-3.5 text-white/40" />
+                  <ArrowUpRight className="h-3.5 w-3.5 text-slate-500 dark:text-white/40" />
                 </a>
               ) : (
-                <p className="text-xs text-white/40 italic">Website not registered.</p>
+                <p className="text-xs text-slate-500 dark:text-white/40 italic">Website not registered.</p>
               )}
 
               {/* Social profiles row */}
@@ -382,7 +382,7 @@ export default async function CompanyProfilePage({ params }: PageProps): Promise
                     href={company.socialLinks.twitter}
                     target="_blank"
                     rel="noreferrer"
-                    className="h-10 w-10 border border-white/5 bg-slate-900/60 hover:border-brand-primary/30 flex items-center justify-center rounded-xl transition"
+                    className="h-10 w-10 border border-slate-200 dark:border-white/5 bg-white/90 dark:bg-slate-900/60 hover:border-brand-primary/30 flex items-center justify-center rounded-xl transition"
                   >
                     <TwitterIcon className="h-4 w-4" />
                   </a>
@@ -392,7 +392,7 @@ export default async function CompanyProfilePage({ params }: PageProps): Promise
                     href={company.socialLinks.linkedin}
                     target="_blank"
                     rel="noreferrer"
-                    className="h-10 w-10 border border-white/5 bg-slate-900/60 hover:border-brand-primary/30 flex items-center justify-center rounded-xl transition"
+                    className="h-10 w-10 border border-slate-200 dark:border-white/5 bg-white/90 dark:bg-slate-900/60 hover:border-brand-primary/30 flex items-center justify-center rounded-xl transition"
                   >
                     <LinkedinIcon className="h-4 w-4" />
                   </a>
@@ -402,7 +402,7 @@ export default async function CompanyProfilePage({ params }: PageProps): Promise
                     href={company.socialLinks.github}
                     target="_blank"
                     rel="noreferrer"
-                    className="h-10 w-10 border border-white/5 bg-slate-900/60 hover:border-brand-primary/30 flex items-center justify-center rounded-xl transition"
+                    className="h-10 w-10 border border-slate-200 dark:border-white/5 bg-white/90 dark:bg-slate-900/60 hover:border-brand-primary/30 flex items-center justify-center rounded-xl transition"
                   >
                     <GithubIcon className="h-4 w-4" />
                   </a>
@@ -412,27 +412,27 @@ export default async function CompanyProfilePage({ params }: PageProps): Promise
           </div>
 
           {/* Past Statistics */}
-          <div className="rounded-2xl border border-white/5 bg-white/5 p-6 backdrop-blur space-y-4">
-            <h3 className="font-bold text-sm uppercase tracking-wider text-white/50">Past Statistics</h3>
+          <div className="rounded-2xl border border-slate-200 dark:border-white/5 bg-slate-100/80 dark:bg-white/5 p-6 backdrop-blur space-y-4">
+            <h3 className="font-bold text-sm uppercase tracking-wider text-slate-500 dark:text-white/50">Past Statistics</h3>
             <div className="grid grid-cols-2 gap-4">
-              <div className="bg-slate-900 p-4 rounded-xl border border-white/5 text-center">
+              <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-white/5 text-center">
                 <Users className="h-5 w-5 text-brand-primary mx-auto mb-2" />
-                <span className="block text-[10px] text-white/40 uppercase tracking-wider font-bold">Submissions</span>
+                <span className="block text-[10px] text-slate-500 dark:text-white/40 uppercase tracking-wider font-bold">Submissions</span>
                 <span className="text-lg font-black">{stats.totalSubmissions}</span>
               </div>
-              <div className="bg-slate-900 p-4 rounded-xl border border-white/5 text-center">
+              <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-white/5 text-center">
                 <Eye className="h-5 w-5 text-brand-primary mx-auto mb-2" />
-                <span className="block text-[10px] text-white/40 uppercase tracking-wider font-bold">Views</span>
+                <span className="block text-[10px] text-slate-500 dark:text-white/40 uppercase tracking-wider font-bold">Views</span>
                 <span className="text-lg font-black">{stats.totalViews}</span>
               </div>
-              <div className="bg-slate-900 p-4 rounded-xl border border-white/5 text-center">
+              <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-white/5 text-center">
                 <Award className="h-5 w-5 text-brand-primary mx-auto mb-2" />
-                <span className="block text-[10px] text-white/40 uppercase tracking-wider font-bold">Closed Tasks</span>
+                <span className="block text-[10px] text-slate-500 dark:text-white/40 uppercase tracking-wider font-bold">Closed Tasks</span>
                 <span className="text-lg font-black">{stats.completedCount}</span>
               </div>
-              <div className="bg-slate-900 p-4 rounded-xl border border-white/5 text-center">
+              <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-white/5 text-center">
                 <Percent className="h-5 w-5 text-brand-primary mx-auto mb-2" />
-                <span className="block text-[10px] text-white/40 uppercase tracking-wider font-bold">Conversion</span>
+                <span className="block text-[10px] text-slate-500 dark:text-white/40 uppercase tracking-wider font-bold">Conversion</span>
                 <span className="text-lg font-black">
                   {stats.totalViews > 0
                     ? Math.round((stats.totalSubmissions / stats.totalViews) * 100)
@@ -444,23 +444,23 @@ export default async function CompanyProfilePage({ params }: PageProps): Promise
           </div>
 
           {/* Winners Showcase */}
-          <div className="rounded-2xl border border-white/5 bg-white/5 p-6 backdrop-blur space-y-4">
-            <h3 className="font-bold text-sm uppercase tracking-wider text-white/50 flex items-center gap-1.5">
+          <div className="rounded-2xl border border-slate-200 dark:border-white/5 bg-slate-100/80 dark:bg-white/5 p-6 backdrop-blur space-y-4">
+            <h3 className="font-bold text-sm uppercase tracking-wider text-slate-500 dark:text-white/50 flex items-center gap-1.5">
               <Award className="h-4 w-4 text-amber-400" /> Challenge Winners
             </h3>
             <div className="space-y-4">
               {winners.map((win) => (
                 <div key={win._id} className="flex gap-3 text-xs items-center">
                   {win.userId?.avatar ? (
-                    <img src={win.userId.avatar} alt="Winner avatar" className="h-8 w-8 rounded-full border border-white/10 object-cover" />
+                    <img src={win.userId.avatar} alt="Winner avatar" className="h-8 w-8 rounded-full border border-slate-200 dark:border-white/10 object-cover" />
                   ) : (
                     <div className="h-8 w-8 rounded-full bg-brand-primary/20 text-brand-primary flex items-center justify-center shrink-0 font-bold uppercase">
                       {win.userId?.name?.charAt(0) || 'W'}
                     </div>
                   )}
                   <div>
-                    <h4 className="font-bold text-white">{win.userId?.name || 'Anonymous Solver'}</h4>
-                    <p className="text-[10px] text-white/50 truncate max-w-[180px]">
+                    <h4 className="font-bold text-slate-900 dark:text-white">{win.userId?.name || 'Anonymous Solver'}</h4>
+                    <p className="text-[10px] text-slate-500 dark:text-white/50 truncate max-w-[180px]">
                       Won: {win.challengeId?.title}
                     </p>
                   </div>
@@ -468,7 +468,7 @@ export default async function CompanyProfilePage({ params }: PageProps): Promise
               ))}
 
               {winners.length === 0 && (
-                <p className="text-xs text-white/40 text-center py-2">No winners announced yet.</p>
+                <p className="text-xs text-slate-500 dark:text-white/40 text-center py-2">No winners announced yet.</p>
               )}
             </div>
           </div>

@@ -25,6 +25,14 @@ const config: Config = {
         'surface-card-dark': '#1e293b',
         'surface-light': '#f8fafc',
         'surface-card-light': '#ffffff',
+        // Semantic theme tokens backed by CSS variables
+        'theme-page': 'var(--bg-page)',
+        'theme-surface': 'var(--bg-surface)',
+        'theme-muted': 'var(--bg-surface-muted)',
+        'theme-text': 'var(--text-primary)',
+        'theme-text-secondary': 'var(--text-secondary)',
+        'theme-text-muted': 'var(--text-muted)',
+        'theme-border': 'var(--border-subtle)',
         // Backward compatibility
         'brand-primary': '#6366f1',
         'brand-secondary': '#8b5cf6',

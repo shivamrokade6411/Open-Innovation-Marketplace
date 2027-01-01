@@ -77,11 +77,11 @@ export default function InnovatorsPage(): JSX.Element {
       <main className="max-w-7xl mx-auto px-6 md:px-8 pt-20 relative z-10">
         {/* Header */}
         <section className="text-center max-w-3xl mx-auto mb-16">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/5 border border-white/10 text-xs text-slate-350 mb-6 backdrop-blur-sm">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-100/80 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-xs text-slate-350 mb-6 backdrop-blur-sm">
             <UserCheck className="h-3.5 w-3.5 text-cyan-400" />
             <span>Discover Top-tier Talents</span>
           </div>
-          <h1 className="text-4xl md:text-6xl font-extrabold tracking-tight text-white leading-tight">
+          <h1 className="text-4xl md:text-6xl font-extrabold tracking-tight text-slate-900 dark:text-white leading-tight">
             Innovator{' '}
             <span className="bg-gradient-to-r from-purple-500 via-purple-400 to-cyan-400 bg-clip-text text-transparent">
               Directory
@@ -95,9 +95,9 @@ export default function InnovatorsPage(): JSX.Element {
         {/* Controls Layout */}
         <section className="grid grid-cols-1 lg:grid-cols-[280px_1fr] gap-8 items-start">
           {/* Filters Sidebar */}
-          <aside className="sticky top-24 rounded-2xl border border-white/5 bg-[#121218]/60 p-6 backdrop-blur space-y-6">
-            <div className="border-b border-white/5 pb-4">
-              <h2 className="font-semibold text-base text-white flex items-center gap-2">
+          <aside className="sticky top-24 rounded-2xl border border-slate-200 dark:border-white/5 bg-white/90 dark:bg-[#121218]/60 p-6 backdrop-blur space-y-6">
+            <div className="border-b border-slate-200 dark:border-white/5 pb-4">
+              <h2 className="font-semibold text-base text-slate-900 dark:text-white flex items-center gap-2">
                 <Code className="h-4 w-4 text-purple-400" /> Filters
               </h2>
             </div>
@@ -112,7 +112,7 @@ export default function InnovatorsPage(): JSX.Element {
                   placeholder="Name or tech stack..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  className="w-full pl-9 pr-4 py-2.5 rounded-xl bg-white/5 border border-white/10 outline-none focus:border-purple-500/50 text-sm transition text-white placeholder-slate-500"
+                  className="w-full pl-9 pr-4 py-2.5 rounded-xl bg-slate-100/80 dark:bg-white/5 border border-slate-200 dark:border-white/10 outline-none focus:border-purple-500/50 text-sm transition text-slate-900 dark:text-white placeholder-slate-500"
                 />
               </div>
             </div>
@@ -126,7 +126,7 @@ export default function InnovatorsPage(): JSX.Element {
                   className={`w-full text-left px-3 py-2 rounded-xl text-xs font-semibold border transition ${
                     selectedSkill === 'all'
                       ? 'bg-purple-600/15 border-purple-500/30 text-purple-300'
-                      : 'bg-transparent border-transparent hover:bg-white/5 text-slate-400'
+                      : 'bg-transparent border-transparent hover:bg-slate-100 dark:hover:bg-white/5 text-slate-400'
                   }`}
                 >
                   All Skills
@@ -138,7 +138,7 @@ export default function InnovatorsPage(): JSX.Element {
                     className={`w-full text-left px-3 py-2 rounded-xl text-xs font-semibold border transition ${
                       selectedSkill === skill
                         ? 'bg-purple-600/15 border-purple-500/30 text-purple-300'
-                        : 'bg-transparent border-transparent hover:bg-white/5 text-slate-400'
+                        : 'bg-transparent border-transparent hover:bg-slate-100 dark:hover:bg-white/5 text-slate-400'
                     }`}
                   >
                     {skill}
@@ -162,15 +162,15 @@ export default function InnovatorsPage(): JSX.Element {
                     key={user.userId}
                     variant="glass"
                     hover
-                    className="flex flex-col justify-between h-[280px] p-6 bg-[#121218] border-white/5 hover:border-purple-500/25 transition-all duration-300 text-left group"
+                    className="flex flex-col justify-between h-[280px] p-6 bg-white dark:bg-[#121218] border-slate-200 dark:border-white/5 hover:border-purple-500/25 transition-all duration-300 text-left group"
                   >
                     {/* Card Header Info */}
                     <div className="space-y-4">
                       <div className="flex justify-between items-start gap-4">
                         <div className="flex items-center gap-3">
-                          <Avatar src={user.avatar} name={user.name} size="md" className="border border-white/10" />
+                          <Avatar src={user.avatar} name={user.name} size="md" className="border border-slate-200 dark:border-white/10" />
                           <div>
-                            <h3 className="font-bold text-white group-hover:text-purple-400 dark:group-hover:text-cyan-400 transition-colors">
+                            <h3 className="font-bold text-slate-900 dark:text-white group-hover:text-purple-400 dark:group-hover:text-cyan-400 transition-colors">
                               {user.name}
                             </h3>
                             <span className="inline-flex items-center gap-1 mt-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
@@ -182,7 +182,7 @@ export default function InnovatorsPage(): JSX.Element {
                         {/* Wins count badge */}
                         <div className="text-right">
                           <span className="block text-[10px] text-slate-500 uppercase tracking-wider font-bold">Wins</span>
-                          <span className="text-sm font-extrabold text-white">{user.wins}</span>
+                          <span className="text-sm font-extrabold text-slate-900 dark:text-white">{user.wins}</span>
                         </div>
                       </div>
 
@@ -192,10 +192,10 @@ export default function InnovatorsPage(): JSX.Element {
                     </div>
 
                     {/* Card footer: skills + CTA button */}
-                    <div className="flex justify-between items-center pt-4 border-t border-white/5">
+                    <div className="flex justify-between items-center pt-4 border-t border-slate-200 dark:border-white/5">
                       <div className="flex flex-wrap gap-1 max-w-[70%]">
                         {user.skills.slice(0, 3).map((skill) => (
-                          <span key={skill} className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-white/5 text-slate-350 border border-white/5">
+                          <span key={skill} className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-slate-100/80 dark:bg-white/5 text-slate-350 border border-slate-200 dark:border-white/5">
                             {skill}
                           </span>
                         ))}
@@ -211,9 +211,9 @@ export default function InnovatorsPage(): JSX.Element {
                 ))}
               </div>
             ) : (
-              <div className="flex flex-col items-center justify-center text-center p-16 rounded-2xl border border-dashed border-white/10 bg-[#121218]/30">
+              <div className="flex flex-col items-center justify-center text-center p-16 rounded-2xl border border-dashed border-slate-200 dark:border-white/10 bg-[#121218]/30">
                 <Sparkles className="h-10 w-10 text-slate-500 mb-3 opacity-45" />
-                <h3 className="font-semibold text-lg text-slate-300">No innovators match filters</h3>
+                <h3 className="font-semibold text-lg text-slate-600 dark:text-slate-300">No innovators match filters</h3>
                 <p className="text-sm text-slate-500 max-w-sm mt-1">
                   Adjust your search keyword or selected skill filters.
                 </p>

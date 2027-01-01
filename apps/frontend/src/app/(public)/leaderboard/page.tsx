@@ -99,11 +99,11 @@ export default function LeaderboardPage(): JSX.Element {
       <main className="max-w-7xl mx-auto px-6 md:px-8 pt-20 relative z-10 space-y-12">
         {/* Header Section */}
         <section className="text-center max-w-3xl mx-auto space-y-4">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/5 border border-white/10 text-xs text-slate-350 backdrop-blur-sm">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-100/80 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-xs text-slate-350 backdrop-blur-sm">
             <Trophy className="h-3.5 w-3.5 text-amber-400" />
             <span>Leaderboard rankings are updated dynamically</span>
           </div>
-          <h1 className="text-4xl md:text-6xl font-extrabold tracking-tight text-white leading-tight">
+          <h1 className="text-4xl md:text-6xl font-extrabold tracking-tight text-slate-900 dark:text-white leading-tight">
             Innovation{' '}
             <span className="bg-gradient-to-r from-brand-primary to-purple-400 bg-clip-text text-transparent">
               Leaderboard
@@ -129,7 +129,7 @@ export default function LeaderboardPage(): JSX.Element {
                 className={`flex items-center gap-1.5 px-4.5 py-2.5 rounded-xl text-xs font-semibold border transition ${
                   isActive
                     ? 'bg-brand-primary border-brand-primary text-white shadow-lg shadow-brand-primary/10'
-                    : 'bg-white/5 border-white/5 text-white/60 hover:text-white'
+                    : 'bg-white/5 border-slate-200 dark:border-white/5 text-white/60 hover:text-white'
                 }`}
               >
                 <Icon className="h-4 w-4" /> {tab.label}
@@ -158,7 +158,7 @@ export default function LeaderboardPage(): JSX.Element {
                       key={user.userId || user.id}
                       variant="glass"
                       hover
-                      className={`relative flex flex-col items-center text-center p-8 bg-[#121218] border-white/5 hover:border-purple-500/35 transition duration-300 ${
+                      className={`relative flex flex-col items-center text-center p-8 bg-white dark:bg-[#121218] border-slate-200 dark:border-white/5 hover:border-purple-500/35 transition duration-300 ${
                         isFirst ? 'md:py-12 border-brand-primary/20 shadow-lg shadow-brand-primary/5' : ''
                       }`}
                     >
@@ -177,7 +177,7 @@ export default function LeaderboardPage(): JSX.Element {
                           <img
                             src={user.avatar}
                             alt={user.name}
-                            className={`rounded-full object-cover border-2 border-white/5 ${
+                            className={`rounded-full object-cover border-2 border-slate-200 dark:border-white/5 ${
                               isFirst ? 'h-20 w-20' : 'h-16 w-16'
                             }`}
                           />
@@ -190,18 +190,18 @@ export default function LeaderboardPage(): JSX.Element {
                             {user.name.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase()}
                           </div>
                         )}
-                        <div className={`absolute -bottom-1 -right-1 p-1.5 rounded-full bg-slate-900 border border-white/10 ${medalColor}`}>
+                        <div className={`absolute -bottom-1 -right-1 p-1.5 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 ${medalColor}`}>
                           <Medal className="h-4 w-4" />
                         </div>
                       </div>
 
-                      <h3 className="text-base font-bold text-white mb-1">{user.name}</h3>
+                      <h3 className="text-base font-bold text-slate-900 dark:text-white mb-1">{user.name}</h3>
 
                       <div className="flex flex-wrap justify-center gap-1 mb-4">
                         {user.skills?.slice(0, 2).map((skill) => (
                           <span
                             key={skill}
-                            className="text-[9px] font-semibold px-2 py-0.5 rounded-full bg-white/5 text-slate-400 border border-white/5"
+                            className="text-[9px] font-semibold px-2 py-0.5 rounded-full bg-slate-100/80 dark:bg-white/5 text-slate-400 border border-slate-200 dark:border-white/5"
                           >
                             {skill}
                           </span>
@@ -209,12 +209,12 @@ export default function LeaderboardPage(): JSX.Element {
                       </div>
 
                       {/* Score metrics */}
-                      <div className="grid grid-cols-2 gap-4 w-full pt-4 border-t border-white/5 text-center">
+                      <div className="grid grid-cols-2 gap-4 w-full pt-4 border-t border-slate-200 dark:border-white/5 text-center">
                         <div>
                           <span className="block text-[10px] text-slate-500 uppercase tracking-wider font-bold">
                             {category === 'teams' ? 'Members' : 'Score'}
                           </span>
-                          <span className="text-base font-black text-white">
+                          <span className="text-base font-black text-slate-900 dark:text-white">
                             {category === 'teams'
                               ? ((user as any).memberCount ?? 0)
                               : user.innovationScore || 0}
@@ -253,7 +253,7 @@ export default function LeaderboardPage(): JSX.Element {
                   placeholder={category === 'teams' ? 'Search teams...' : 'Search innovators...'}
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  className="w-full pl-10 pr-4 py-3 rounded-xl bg-white/5 border border-white/10 outline-none focus:border-brand-primary text-sm transition"
+                  className="w-full pl-10 pr-4 py-3 rounded-xl bg-slate-100/80 dark:bg-white/5 border border-slate-200 dark:border-white/10 outline-none focus:border-brand-primary text-sm transition"
                 />
               </div>
               <div className="text-xs text-slate-400">
@@ -262,11 +262,11 @@ export default function LeaderboardPage(): JSX.Element {
             </div>
 
             {/* Rankings Table */}
-            <Card variant="glass" className="border-white/5 bg-[#121218] p-0 overflow-hidden max-w-5xl mx-auto">
+            <Card variant="glass" className="border-slate-200 dark:border-white/5 bg-white dark:bg-[#121218] p-0 overflow-hidden max-w-5xl mx-auto">
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse text-sm">
                   <thead>
-                    <tr className="border-b border-white/5 bg-white/[0.02] text-xs font-bold uppercase text-slate-400">
+                    <tr className="border-b border-slate-200 dark:border-white/5 bg-slate-50/70 dark:bg-white/[0.02] text-xs font-bold uppercase text-slate-400">
                       <th className="p-5">Rank</th>
                       <th className="p-5">{category === 'teams' ? 'Team Name' : 'Innovator'}</th>
                       <th className="p-5">{category === 'teams' ? 'Members Size' : 'Skills'}</th>
@@ -276,7 +276,7 @@ export default function LeaderboardPage(): JSX.Element {
                       {category !== 'teams' && <th className="p-5 text-right">Action</th>}
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-white/5 text-white/80">
+                  <tbody className="divide-y divide-slate-200 dark:divide-white/5 text-slate-700 dark:text-white/80">
                     {remaining.length > 0 ? (
                       remaining.map((entry) => (
                         <tr key={entry.userId || entry.id} className="hover:bg-white/[0.01] transition-colors">
@@ -286,11 +286,11 @@ export default function LeaderboardPage(): JSX.Element {
                               {entry.avatar ? (
                                 <img src={entry.avatar} alt={entry.name} className="h-8 w-8 rounded-full object-cover" />
                               ) : (
-                                <div className="h-8 w-8 rounded-full bg-slate-900 border border-white/10 text-xs font-bold flex items-center justify-center">
+                                <div className="h-8 w-8 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 text-xs font-bold flex items-center justify-center">
                                   {entry.name.charAt(0).toUpperCase()}
                                 </div>
                               )}
-                              <span className="font-bold text-white">{entry.name}</span>
+                              <span className="font-bold text-slate-900 dark:text-white">{entry.name}</span>
                             </div>
                           </td>
                           <td className="p-5 text-xs">
@@ -301,7 +301,7 @@ export default function LeaderboardPage(): JSX.Element {
                                 {entry.skills?.slice(0, 3).map((skill) => (
                                   <span
                                     key={skill}
-                                    className="text-[10px] px-2 py-0.5 rounded-full bg-white/5 text-slate-400 border border-white/5"
+                                    className="text-[10px] px-2 py-0.5 rounded-full bg-slate-100/80 dark:bg-white/5 text-slate-400 border border-slate-200 dark:border-white/5"
                                   >
                                     {skill}
                                   </span>
@@ -312,7 +312,7 @@ export default function LeaderboardPage(): JSX.Element {
                           <td className="p-5 text-center text-emerald-450 font-bold">{entry.wins}</td>
                           <td className="p-5 text-center">
                             {category === 'teams' ? (
-                              <span className="text-white/40">Verified Group</span>
+                              <span className="text-slate-500 dark:text-white/40">Verified Group</span>
                             ) : (
                               entry.submissions
                             )}

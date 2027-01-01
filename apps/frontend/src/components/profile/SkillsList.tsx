@@ -11,16 +11,16 @@ interface SkillsListProps {
 export function SkillsList({ skills }: SkillsListProps) {
   if (!skills || skills.length === 0) {
     return (
-      <div className="rounded-xl border border-white/10 bg-slate-900/50 p-8 backdrop-blur-sm">
-        <h3 className="text-lg font-semibold text-white mb-4">Skills</h3>
+      <div className="rounded-xl border border-slate-200 dark:border-white/10 bg-white/80 dark:bg-slate-900/50 p-8 backdrop-blur-sm">
+        <h3 className="text-lg font-semibold text-slate-900 dark:text-white mb-4">Skills</h3>
         <p className="text-sm text-slate-400 italic">No skills added yet.</p>
       </div>
     );
   }
 
   return (
-    <div className="rounded-xl border border-white/10 bg-slate-900/50 p-8 backdrop-blur-sm">
-      <h3 className="text-lg font-semibold text-white mb-4">Skills</h3>
+    <div className="rounded-xl border border-slate-200 dark:border-white/10 bg-white/80 dark:bg-slate-900/50 p-8 backdrop-blur-sm">
+      <h3 className="text-lg font-semibold text-slate-900 dark:text-white mb-4">Skills</h3>
       <div className="flex flex-wrap gap-2">
         {skills.map((skill) => (
           <span

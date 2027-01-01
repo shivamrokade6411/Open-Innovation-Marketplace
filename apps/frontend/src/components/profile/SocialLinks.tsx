@@ -65,16 +65,16 @@ export function SocialLinks({ user }: SocialLinksProps) {
 
   if (availableLinks.length === 0) {
     return (
-      <div className="rounded-xl border border-white/10 bg-slate-900/50 p-8 backdrop-blur-sm">
-        <h3 className="text-lg font-semibold text-white mb-4">Social Links</h3>
+      <div className="rounded-xl border border-slate-200 dark:border-white/10 bg-white/80 dark:bg-slate-900/50 p-8 backdrop-blur-sm">
+        <h3 className="text-lg font-semibold text-slate-900 dark:text-white mb-4">Social Links</h3>
         <p className="text-sm text-slate-400 italic">No social links added yet.</p>
       </div>
     );
   }
 
   return (
-    <div className="rounded-xl border border-white/10 bg-slate-900/50 p-8 backdrop-blur-sm">
-      <h3 className="text-lg font-semibold text-white mb-4">Social Links</h3>
+    <div className="rounded-xl border border-slate-200 dark:border-white/10 bg-white/80 dark:bg-slate-900/50 p-8 backdrop-blur-sm">
+      <h3 className="text-lg font-semibold text-slate-900 dark:text-white mb-4">Social Links</h3>
       <div className="space-y-3">
         {availableLinks.map((link) => {
           const url = link.getUrl(user);
@@ -88,11 +88,11 @@ export function SocialLinks({ user }: SocialLinksProps) {
               href={url}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center justify-between p-3 rounded-lg bg-slate-800/50 border border-white/10 hover:border-purple-500/50 hover:bg-slate-800/80 transition-all group"
+              className="flex items-center justify-between p-3 rounded-lg bg-slate-100 dark:bg-slate-800/50 border border-slate-200 dark:border-white/10 hover:border-purple-500/50 hover:bg-slate-800/80 transition-all group"
             >
               <div className="flex items-center gap-3">
                 <Icon className="h-5 w-5 text-purple-400 group-hover:text-purple-300 transition-colors" />
-                <span className="text-sm font-medium text-slate-300 group-hover:text-white transition-colors">
+                <span className="text-sm font-medium text-slate-600 dark:text-slate-300 group-hover:text-white transition-colors">
                   {link.label}
                 </span>
               </div>

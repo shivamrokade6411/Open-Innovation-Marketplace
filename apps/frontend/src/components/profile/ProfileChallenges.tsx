@@ -27,27 +27,27 @@ interface ProfileChallengesProps {
 export function ProfileChallenges({ submissions }: ProfileChallengesProps) {
   if (!submissions || submissions.length === 0) {
     return (
-      <div className="rounded-xl border border-white/10 bg-slate-900/50 p-8 backdrop-blur-sm">
-        <h2 className="text-xl font-semibold text-white mb-4">Challenges</h2>
+      <div className="rounded-xl border border-slate-200 dark:border-white/10 bg-white/80 dark:bg-slate-900/50 p-8 backdrop-blur-sm">
+        <h2 className="text-xl font-semibold text-slate-900 dark:text-white mb-4">Challenges</h2>
         <p className="text-sm text-slate-400 italic">No challenges participated in yet.</p>
       </div>
     );
   }
 
   return (
-    <div className="rounded-xl border border-white/10 bg-slate-900/50 p-8 backdrop-blur-sm">
-      <h2 className="text-xl font-semibold text-white mb-6">Challenges</h2>
+    <div className="rounded-xl border border-slate-200 dark:border-white/10 bg-white/80 dark:bg-slate-900/50 p-8 backdrop-blur-sm">
+      <h2 className="text-xl font-semibold text-slate-900 dark:text-white mb-6">Challenges</h2>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {submissions.map((submission) => (
           <Link
             key={submission.id}
             href={`/challenges/${submission.challenge?.slug || '#'}`}
-            className="group block p-5 rounded-lg border border-white/10 bg-slate-800/50 hover:border-purple-500/50 hover:bg-slate-800/80 transition-all"
+            className="group block p-5 rounded-lg border border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-slate-800/50 hover:border-purple-500/50 hover:bg-slate-800/80 transition-all"
           >
             <div className="flex flex-col justify-between h-full space-y-3">
               {/* Challenge info */}
               <div>
-                <h3 className="font-medium text-white group-hover:text-purple-300 transition-colors line-clamp-2">
+                <h3 className="font-medium text-slate-900 dark:text-white group-hover:text-purple-300 transition-colors line-clamp-2">
                   {submission.challenge?.title || 'Untitled Challenge'}
                 </h3>
                 <p className="text-sm text-slate-400 mt-1">

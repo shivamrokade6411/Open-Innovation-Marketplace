@@ -12,7 +12,7 @@ export default function TrackerFeaturePage(): JSX.Element {
   const [showDemo, setShowDemo] = useState(false);
 
   return (
-    <main className="min-h-screen bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 px-4 py-12 md:px-8 lg:px-16">
+    <main className="min-h-screen bg-gradient-to-b from-slate-50 dark:from-slate-950 via-slate-100 dark:via-slate-900 to-slate-50 dark:to-slate-950 px-4 py-12 md:px-8 lg:px-16">
       {/* Header */}
       <div className="mb-12">
         <Link
@@ -158,7 +158,7 @@ export default function TrackerFeaturePage(): JSX.Element {
           size="lg"
           variant="outline"
           onClick={() => setShowDemo(!showDemo)}
-          className="bg-white/5 hover:bg-white/10"
+          className="bg-slate-100/80 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10"
         >
           {showDemo ? 'Hide' : 'View'} Live Demo
         </Button>
@@ -179,15 +179,15 @@ export default function TrackerFeaturePage(): JSX.Element {
       <Card variant="glass" className="md:col-span-2">
         <h3 className="text-lg font-bold mb-4">API Endpoints</h3>
         <div className="space-y-3 text-sm font-mono">
-          <div className="bg-slate-900/50 p-3 rounded border border-slate-700">
+          <div className="bg-white/80 dark:bg-slate-900/50 p-3 rounded border border-slate-300 dark:border-slate-700">
             <div className="text-cyan-400">GET /api/submissions/challenge/:challengeId/tracker</div>
             <div className="text-slate-400 mt-1">Get paginated submissions for a challenge</div>
           </div>
-          <div className="bg-slate-900/50 p-3 rounded border border-slate-700">
+          <div className="bg-white/80 dark:bg-slate-900/50 p-3 rounded border border-slate-300 dark:border-slate-700">
             <div className="text-cyan-400">GET /api/submissions/challenge/:challengeId/stats</div>
             <div className="text-slate-400 mt-1">Get live submission statistics and counts</div>
           </div>
-          <div className="bg-slate-900/50 p-3 rounded border border-slate-700">
+          <div className="bg-white/80 dark:bg-slate-900/50 p-3 rounded border border-slate-300 dark:border-slate-700">
             <div className="text-cyan-400">Socket Event: join-challenge</div>
             <div className="text-slate-400 mt-1">Join a challenge room for real-time updates</div>
           </div>

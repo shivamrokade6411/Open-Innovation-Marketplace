@@ -26,7 +26,7 @@ export default function ProfileRedirectPage(): JSX.Element {
   }, [user, isAuthenticated, isLoading, router]);
 
   return (
-    <div className="flex min-h-[70vh] flex-col items-center justify-center text-white">
+    <div className="flex min-h-[70vh] flex-col items-center justify-center text-slate-900 dark:text-white">
       <Loader2 className="h-9 w-9 text-purple-500 animate-spin" />
       <p className="mt-4 text-sm font-medium text-slate-400">Loading your profile...</p>
     </div>

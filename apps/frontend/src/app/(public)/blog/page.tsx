@@ -27,13 +27,13 @@ export default function BlogPage(): JSX.Element {
         {/* HEADER SECTION */}
         <section className="relative pt-12 pb-16 flex flex-col items-center text-center max-w-3xl mx-auto">
           {/* Badge */}
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/5 border border-white/10 text-xs text-slate-300 mb-6 backdrop-blur-sm">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-100/80 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-xs text-slate-600 dark:text-slate-300 mb-6 backdrop-blur-sm">
             <Sparkles className="h-3.5 w-3.5 text-cyan-400" />
             <span>Open Innovation Insights</span>
           </div>
 
           {/* Heading */}
-          <h1 className="text-4xl md:text-6xl font-extrabold tracking-tight leading-tight text-white">
+          <h1 className="text-4xl md:text-6xl font-extrabold tracking-tight leading-tight text-slate-900 dark:text-white">
             The{' '}
             <span className="bg-gradient-to-r from-purple-500 via-purple-400 to-cyan-400 bg-clip-text text-transparent">
               Innovation Journal

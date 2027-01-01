@@ -54,7 +54,7 @@ export default function AutoVerifyEmailPage(): JSX.Element {
   return (
     <main className="flex min-h-screen items-center justify-center px-4 py-16 bg-slate-50 text-slate-900 dark:bg-[#0a0a0f] dark:text-white">
       <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} className="w-full max-w-md">
-        <Card variant="glass" className="bg-[#121218]/90 border border-white/10 p-8 shadow-xl shadow-purple-500/5">
+        <Card variant="glass" className="bg-white/95 dark:bg-[#121218]/90 border border-slate-200 dark:border-white/10 p-8 shadow-xl shadow-purple-500/5">
           <Link href="/" className="inline-flex items-center gap-2 text-sm text-slate-400 hover:text-white mb-6 transition-colors">
             <ArrowLeft className="h-4 w-4" /> Back to Home
           </Link>
