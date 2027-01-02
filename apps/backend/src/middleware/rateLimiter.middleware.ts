@@ -53,3 +53,8 @@ export const globalRateLimiter = createRateLimiter(300, 15 * 60 * 1000);
 export const authRateLimiter = createRateLimiter(15, 15 * 60 * 1000, 'Too many authentication attempts, please wait 15 minutes');
 export const refreshRateLimiter = createRateLimiter(60, 15 * 60 * 1000, 'Too many token refresh requests');
 export const aiRateLimiter = createRateLimiter(10, 15 * 60 * 1000, 'Too many AI evaluation requests, please wait');
+export const adminSecurityRateLimiter = createRateLimiter(
+  120,
+  15 * 60 * 1000,
+  'Too many security dashboard requests, please wait'
+);

@@ -17,6 +17,19 @@ export function emitToUser(userId: string, event: string, payload: unknown): voi
   notificationNamespace?.to(`user:${userId}`).emit(event, payload);
 }
 
+/**
+ * Disconnect any live notification sockets bound to a revoked session ID.
+ */
+export function disconnectSessionSockets(sessionId: string): void {
+  if (!notificationNamespace || !sessionId) return;
+  for (const [, socket] of notificationNamespace.sockets) {
+    if (String(socket.data?.sid ?? '') === sessionId) {
+      socket.emit('session_revoked', { sessionId });
+      socket.disconnect(true);
+    }
+  }
+}
+
 export function registerNotificationNamespace(io: Server): void {
   const namespace = io.of('/notifications');
   notificationNamespace = namespace;
@@ -24,6 +37,7 @@ export function registerNotificationNamespace(io: Server): void {
 
   namespace.on('connection', async (socket) => {
     const userId = String(socket.data.userId ?? '');
+    socket.data.sid = socket.data.user?.sid ? String(socket.data.user.sid) : '';
     await socket.join(`user:${userId}`);
 
     try {

@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Bell, CheckCheck, Loader2, Trash2 } from 'lucide-react';
+import Link from 'next/link';
+import { Bell, CheckCheck, Loader2, ShieldAlert, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useSelector } from 'react-redux';
 import { api } from '../../../services/api';
@@ -15,6 +16,12 @@ interface NotificationRecord {
   type: string;
   title: string;
   body: string;
+  data?: {
+    kind?: string;
+    loginActivityId?: string;
+    role?: string;
+    userName?: string;
+  };
   isRead: boolean;
   priority?: string;
   createdAt: string;
@@ -154,7 +161,24 @@ export default function NotificationsPage(): JSX.Element {
                   </span>
                 </div>
                 {item.body && <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{item.body}</p>}
-                <p className="mt-2 text-xs text-slate-400">{new Date(item.createdAt).toLocaleString()}</p>
+                {item.data?.loginActivityId &&
+                  (item.data.kind === 'security_login' || item.data.kind === 'security_login_alert') && (
+                    <Link
+                      href={`/admin?tab=security&activityId=${encodeURIComponent(item.data.loginActivityId)}`}
+                      className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-500 hover:text-indigo-400 hover:underline"
+                    >
+                      <ShieldAlert className="h-3.5 w-3.5" /> Open login record in Security Center
+                    </Link>
+                  )}
+                <p className="mt-2 text-xs text-slate-400">
+                  {new Intl.DateTimeFormat('en-IN', {
+                    timeZone: 'Asia/Kolkata',
+                    dateStyle: 'medium',
+                    timeStyle: 'short',
+                    hour12: true
+                  }).format(new Date(item.createdAt))}{' '}
+                  IST
+                </p>
               </div>
               <div className="flex shrink-0 items-center gap-2">
                 {!item.isRead && (

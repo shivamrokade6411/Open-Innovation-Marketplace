@@ -32,6 +32,9 @@ import { HiringPipeline } from '../models/HiringPipeline.model';
 import { WorkspaceActivity } from '../models/WorkspaceActivity.model';
 import { WorkspaceComment } from '../models/WorkspaceComment.model';
 import { WorkspaceTask } from '../models/WorkspaceTask.model';
+import { LoginActivity } from '../models/LoginActivity.model';
+import { UserSession } from '../models/UserSession.model';
+import { AdminAuditLog } from '../models/AdminAuditLog.model';
 import { connectDatabase } from '../config/database';
 
 async function createIndexes() {
@@ -63,20 +66,52 @@ async function createIndexes() {
       { name: 'HiringPipeline', model: HiringPipeline },
       { name: 'WorkspaceActivity', model: WorkspaceActivity },
       { name: 'WorkspaceComment', model: WorkspaceComment },
-      { name: 'WorkspaceTask', model: WorkspaceTask }
+      { name: 'WorkspaceTask', model: WorkspaceTask },
+      { name: 'LoginActivity', model: LoginActivity },
+      { name: 'UserSession', model: UserSession },
+      { name: 'AdminAuditLog', model: AdminAuditLog }
     ];
 
+    let conflicts = 0;
+    let failures = 0;
+
     for (const m of models) {
-      await m.model.createIndexes();
-      console.log(`Indexes synced for ${m.name}`);
+      try {
+        await m.model.createIndexes();
+        console.log(`Indexes synced for ${m.name}`);
+      } catch (err: any) {
+        const code = err?.code;
+        if (code === 85 || code === 86) {
+          conflicts += 1;
+          console.warn(
+            `[WARN] Skipped conflicting existing index on ${m.name} (${err?.codeName ?? code}): ${err?.message ?? String(err)}`
+          );
+        } else {
+          failures += 1;
+          console.error(`[ERROR] Failed to sync indexes for ${m.name}:`, err?.message ?? String(err));
+        }
+      }
     }
 
-    console.log('All indexes created successfully.');
-  } catch (error) {
-    console.error('Error creating indexes:', error);
+    if (failures > 0) {
+      console.error(`Index sync finished with ${failures} error(s) and ${conflicts} pre-existing conflict(s).`);
+      process.exitCode = 1;
+    } else if (conflicts > 0) {
+      console.log(`All non-conflicting indexes synced (${conflicts} pre-existing index conflict(s) skipped safely without dropping data).`);
+    } else {
+      console.log('All indexes created successfully.');
+    }
+  } catch (error: any) {
+    if (error?.name === 'MongooseServerSelectionError') {
+      console.error('Could not connect to MongoDB. Make sure MongoDB is running (e.g. run "pnpm dev" or start mongod on port 27017) and check MONGODB_URI.');
+    } else {
+      console.error('Error creating indexes:', error);
+    }
     process.exitCode = 1;
   } finally {
-    await mongoose.connection.close();
+    if (mongoose.connection.readyState !== 0) {
+      await mongoose.connection.close();
+    }
   }
 }
 

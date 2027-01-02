@@ -14,6 +14,15 @@ import { isEmailConfigured, sendTransactionalEmail } from '../config/email';
 import { AppError, unauthorized, validationError } from '../middleware/errorHandler.middleware';
 import { generateAccessToken, generateOpaqueToken, generateRefreshToken, hashToken, verifyRefreshToken } from '../utils/jwt.utils';
 import { escapeRegex } from '../utils/security.utils';
+import { parseDurationToMs } from '../utils/userAgent.utils';
+import {
+  allocateSessionId,
+  createSessionAndRecordLogin,
+  recordFailedLogin,
+  recordLogout,
+  revokeAllUserSessions,
+  rotateSessionOnRefresh
+} from '../services/security.service';
 import {
   changePasswordSchema,
   forgotPasswordSchema,
@@ -50,8 +59,13 @@ function getCookieBaseOptions(): CookieOptions {
   };
 }
 
-function createAuthTokens(userId: string, role: 'admin' | 'company' | 'innovator', email: string) {
-  const payload = { userId, role, email };
+function getRefreshSessionTtlMs(rememberMe = false): number {
+  if (rememberMe) return 30 * 24 * 60 * 60 * 1000;
+  return parseDurationToMs(process.env.JWT_REFRESH_EXPIRY, 7 * 24 * 60 * 60 * 1000);
+}
+
+function createAuthTokens(userId: string, role: 'admin' | 'company' | 'innovator', email: string, sid?: string) {
+  const payload = { userId, role, email, ...(sid ? { sid } : {}) };
   return {
     accessToken: generateAccessToken({ ...payload, type: 'access' }),
     refreshToken: generateRefreshToken({ ...payload, type: 'refresh' })
@@ -243,10 +257,20 @@ export async function register(req: Request, res: Response): Promise<void> {
     `Welcome to Open Innovation Marketplace!\n\nVerify your email by visiting:\n${verifyLink}\n\nThis link expires in 24 hours.`
   );
 
-  const tokens = createAuthTokens(String(user._id), user.role, user.email);
+  const sessionId = allocateSessionId();
+  const tokens = createAuthTokens(String(user._id), user.role, user.email, String(sessionId));
   const refreshTokenHash = await bcrypt.hash(tokens.refreshToken, 10);
   user.refreshTokens = [refreshTokenHash];
   await user.save();
+
+  await createSessionAndRecordLogin({
+    sessionId,
+    user: { _id: user._id, name: user.name, email: user.email, role: user.role },
+    refreshToken: tokens.refreshToken,
+    expiresAt: new Date(Date.now() + getRefreshSessionTtlMs(false)),
+    req,
+    isRegistration: true
+  });
 
   setAuthCookies(res, tokens, user.role);
 
@@ -267,24 +291,57 @@ export async function login(req: Request, res: Response): Promise<void> {
   const payload = loginSchema.parse(req.body);
   const user = await User.findByEmail(payload.email);
   if (!user) {
+    await recordFailedLogin({
+      email: payload.email,
+      user: null,
+      reason: 'invalid_credentials',
+      req
+    });
     throw unauthorized('Invalid email or password');
   }
   const isValid = await user.comparePassword(payload.password);
   if (!isValid) {
+    await recordFailedLogin({
+      email: payload.email,
+      user: { _id: user._id, name: user.name, role: user.role },
+      reason: 'invalid_credentials',
+      req
+    });
     throw unauthorized('Invalid email or password');
   }
   if (!user.isActive) {
+    await recordFailedLogin({
+      email: payload.email,
+      user: { _id: user._id, name: user.name, role: user.role },
+      reason: 'account_inactive',
+      req
+    });
     throw new AppError('Account is inactive. Please contact support.', 403, 'ACCOUNT_INACTIVE');
   }
   if (!user.isVerified && isEmailVerificationRequired()) {
+    await recordFailedLogin({
+      email: payload.email,
+      user: { _id: user._id, name: user.name, role: user.role },
+      reason: 'email_not_verified',
+      req
+    });
     throw new AppError('Email is not verified. Please verify your email before logging in.', 403, 'EMAIL_NOT_VERIFIED');
   }
 
-  const tokens = createAuthTokens(String(user._id), user.role, user.email);
+  const sessionId = allocateSessionId();
+  const tokens = createAuthTokens(String(user._id), user.role, user.email, String(sessionId));
   const refreshTokenHash = await bcrypt.hash(tokens.refreshToken, 10);
   const existing = Array.isArray(user.refreshTokens) ? user.refreshTokens : [];
   user.refreshTokens = [...existing.slice(-(MAX_ACTIVE_SESSIONS - 1)), refreshTokenHash];
   await user.save();
+
+  await createSessionAndRecordLogin({
+    sessionId,
+    user: { _id: user._id, name: user.name, email: user.email, role: user.role },
+    refreshToken: tokens.refreshToken,
+    expiresAt: new Date(Date.now() + getRefreshSessionTtlMs(payload.rememberMe)),
+    req
+  });
 
   let profile = null;
   if (user.role === 'innovator') {
@@ -324,6 +381,12 @@ export async function logout(req: Request, res: Response): Promise<void> {
         user.refreshTokens = keep;
         await user.save();
       }
+      await recordLogout({
+        sessionId: decoded.sid ?? null,
+        userId: decoded.userId,
+        refreshToken: presentedToken,
+        req
+      });
     } catch {
       // Clear cookies even if the refresh token is already expired or invalid
     }
@@ -370,11 +433,26 @@ export async function refreshToken(req: Request, res: Response): Promise<void> {
     // Possible token reuse detected — revoke all sessions for safety
     user.refreshTokens = [];
     await user.save();
+    await revokeAllUserSessions({ userId: user._id, reason: 'refresh_token_reuse_detected' });
     clearAuthCookies(res);
     throw unauthorized('Refresh token revoked');
   }
 
-  const tokens = createAuthTokens(String(user._id), user.role, user.email);
+  const tokens = createAuthTokens(String(user._id), user.role, user.email, decoded.sid);
+  const rotation = await rotateSessionOnRefresh({
+    sessionId: decoded.sid,
+    userId: String(user._id),
+    newRefreshToken: tokens.refreshToken,
+    expiresAt: new Date(Date.now() + getRefreshSessionTtlMs(false))
+  });
+  if (!rotation.allowed) {
+    const remainingWithoutToken = storedTokens.filter((_, idx) => idx !== matchedIndex);
+    user.refreshTokens = remainingWithoutToken;
+    await user.save();
+    clearAuthCookies(res);
+    throw unauthorized('Session has been revoked or expired');
+  }
+
   const newHash = await bcrypt.hash(tokens.refreshToken, 10);
   const remaining = storedTokens.filter((_, idx) => idx !== matchedIndex);
   user.refreshTokens = [...remaining.slice(-(MAX_ACTIVE_SESSIONS - 1)), newHash];
@@ -441,6 +519,7 @@ export async function resetPassword(req: Request, res: Response): Promise<void> 
   user.passwordResetExpires = undefined;
   user.refreshTokens = []; // Revoke all active sessions on password reset
   await user.save();
+  await revokeAllUserSessions({ userId: user._id, reason: 'password_reset' });
 
   clearAuthCookies(res);
   res.status(200).json({ success: true, message: 'Password reset successful. Please sign in with your new password.', data: null });
@@ -464,11 +543,21 @@ export async function changePassword(req: Request, res: Response): Promise<void>
   user.passwordHash = payload.newPassword;
   user.refreshTokens = [];
   await user.save();
+  await revokeAllUserSessions({ userId: user._id, reason: 'password_changed' });
 
-  const tokens = createAuthTokens(String(user._id), user.role, user.email);
+  const sessionId = allocateSessionId();
+  const tokens = createAuthTokens(String(user._id), user.role, user.email, String(sessionId));
   const refreshHash = await bcrypt.hash(tokens.refreshToken, 10);
   user.refreshTokens = [refreshHash];
   await user.save();
+  await createSessionAndRecordLogin({
+    sessionId,
+    user: { _id: user._id, name: user.name, email: user.email, role: user.role },
+    refreshToken: tokens.refreshToken,
+    expiresAt: new Date(Date.now() + getRefreshSessionTtlMs(false)),
+    req,
+    isRegistration: true
+  });
   setAuthCookies(res, tokens, user.role);
 
   res.status(200).json({ success: true, message: 'Password updated successfully', data: null });
@@ -713,6 +802,7 @@ export async function getSocketToken(req: Request, res: Response): Promise<void>
     userId: req.user.userId,
     role: req.user.role,
     email: req.user.email,
+    ...(req.user.sid ? { sid: req.user.sid } : {}),
     type: 'access'
   });
   res.status(200).json({ success: true, message: 'Socket token issued', data: { token } });

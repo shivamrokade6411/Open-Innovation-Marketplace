@@ -46,7 +46,14 @@ export default function PrivacyPolicyPage(): JSX.Element {
       </section>
 
       <section className="space-y-3">
-        <h2 className="text-xl font-semibold text-slate-900 dark:text-white">5. Account Control & Support</h2>
+        <h2 className="text-xl font-semibold text-slate-900 dark:text-white">5. Security Logging & Data Retention</h2>
+        <p className="text-sm leading-relaxed">
+          To protect user accounts and detect unauthorized access, we record minimal authentication security metadata including login timestamps, account role, browser and operating system name, session status, logout time, and a masked/hashed IP reference. We never store plaintext passwords, raw session tokens, or authentication cookies in security logs, and we do not use browser fingerprinting or covert tracking. Security login logs are accessible strictly to authorized platform administrators and are automatically purged after 90 days (administrative audit logs after 180 days).
+        </p>
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="text-xl font-semibold text-slate-900 dark:text-white">6. Account Control & Support</h2>
         <p className="text-sm leading-relaxed">
           You may edit your profile at any time from your dashboard. To request account or data deletion during the pilot, please reach out through our{' '}
           <Link href="/contact" className="text-indigo-500 hover:underline">Contact & Support page</Link>.

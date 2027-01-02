@@ -44,8 +44,89 @@ export interface IJWTPayload {
   userId: string;
   role: UserRole;
   email: string;
+  sid?: string;
   tokenVersion?: number;
   type?: 'access' | 'refresh' | 'reset' | 'verify';
+}
+
+export type LoginEventType =
+  | 'login_success'
+  | 'login_failed'
+  | 'logout'
+  | 'session_expired'
+  | 'session_revoked'
+  | 'suspicious_login';
+
+export type LoginResult = 'success' | 'failure' | 'revoked' | 'expired' | 'alert';
+export type SecuritySeverity = 'info' | 'warning' | 'critical';
+export type SessionStatus = 'active' | 'logged_out' | 'expired' | 'revoked';
+export type DeviceType = 'desktop' | 'mobile' | 'tablet' | 'unknown';
+
+export interface ILoginActivity {
+  _id: string;
+  userId?: string | null;
+  sessionId?: string | null;
+  name: string;
+  email: string;
+  role: UserRole | 'unknown';
+  eventType: LoginEventType;
+  result: LoginResult;
+  failureReason?: string;
+  browser: string;
+  os: string;
+  deviceType: DeviceType;
+  ipMasked: string;
+  severity: SecuritySeverity;
+  suspiciousReasons: string[];
+  occurredAt: Date | string;
+  logoutAt?: Date | string | null;
+  sessionStatus?: SessionStatus | null;
+}
+
+export interface IUserSession {
+  _id: string;
+  userId: string;
+  userName?: string;
+  userEmail?: string;
+  role: UserRole;
+  browser: string;
+  os: string;
+  deviceType: DeviceType;
+  ipMasked: string;
+  status: SessionStatus;
+  startedAt: Date | string;
+  lastActivityAt: Date | string;
+  expiresAt: Date | string;
+  endedAt?: Date | string | null;
+  revokedBy?: string | null;
+  revokeReason?: string;
+}
+
+export interface IAdminAuditLog {
+  _id: string;
+  adminId: string;
+  adminEmail: string;
+  action:
+    | 'view_security_overview'
+    | 'view_login_activity'
+    | 'view_sessions'
+    | 'revoke_session'
+    | 'revoke_all_user_sessions';
+  targetType: 'session' | 'user' | 'security_logs';
+  targetId?: string | null;
+  metadata: Record<string, unknown>;
+  occurredAt: Date | string;
+}
+
+export interface ISecurityOverview {
+  totalRegisteredAccounts: number;
+  successfulLoginsToday: number;
+  activeSessions: number;
+  failedLoginAttemptsToday: number;
+  failedLoginAttemptsTotal: number;
+  suspiciousEventsToday: number;
+  suspiciousEventsTotal: number;
+  retentionDays: number;
 }
 
 export interface IAuthTokens {

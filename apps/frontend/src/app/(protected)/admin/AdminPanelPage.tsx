@@ -6,12 +6,12 @@
 
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useSelector } from 'react-redux';
 import { api } from '../../../services/api';
 import type { RootState } from '../../../store';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import {
   Trophy,
   Users,
@@ -22,6 +22,7 @@ import {
   FileText,
   TrendingUp,
   Shield,
+  ShieldCheck,
   Loader2,
   Lock,
   Plus,
@@ -30,13 +31,27 @@ import {
 import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, PieChart, Pie, Cell } from 'recharts';
 import toast from 'react-hot-toast';
 import { Button } from '../../../components/ui/Button';
+import { SecurityCenterTab } from '../../../components/admin/security/SecurityCenterTab';
 
 export default function AdminPanelPage(): JSX.Element {
   const { user, initialized } = useSelector((state: RootState) => state.auth);
   const router = useRouter();
+  const searchParams = useSearchParams();
   const queryClient = useQueryClient();
   const isAdmin = user?.role === 'admin';
-  const [activeTab, setActiveTab] = useState<'analytics' | 'companies' | 'challenges' | 'payments' | 'blog'>('analytics');
+  const [activeTab, setActiveTab] = useState<'analytics' | 'security' | 'companies' | 'challenges' | 'payments' | 'blog'>('analytics');
+  const [selectedActivityId, setSelectedActivityId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const tabParam = searchParams.get('tab');
+    const activityParam = searchParams.get('activityId');
+    if (tabParam === 'security' || activityParam) {
+      setActiveTab('security');
+    }
+    if (activityParam) {
+      setSelectedActivityId(activityParam);
+    }
+  }, [searchParams]);
 
   // Blog creation form state
   const [blogTitle, setBlogTitle] = useState('');
@@ -228,6 +243,7 @@ export default function AdminPanelPage(): JSX.Element {
       <div className="flex flex-wrap gap-2 mb-10">
         {[
           { id: 'analytics', label: 'Analytics & Growth', icon: TrendingUp },
+          { id: 'security', label: 'Security Center', icon: ShieldCheck },
           { id: 'companies', label: 'Company Verifications', icon: CheckCircle },
           { id: 'challenges', label: 'Challenge Moderation', icon: Briefcase },
           { id: 'payments', label: 'Stripe Escrows', icon: DollarSign },
@@ -242,7 +258,7 @@ export default function AdminPanelPage(): JSX.Element {
               className={`flex items-center gap-2 px-5 py-3 rounded-xl text-xs font-semibold border transition ${
                 isActive
                   ? 'bg-brand-primary border-brand-primary text-white shadow-lg'
-                  : 'bg-white/5 border-slate-200 dark:border-white/5 text-white/60 hover:text-white'
+                  : 'bg-slate-200/70 dark:bg-white/5 border-slate-200 dark:border-white/5 text-slate-700 dark:text-white/60 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
               <Icon className="h-4 w-4" /> {tab.label}
@@ -253,6 +269,14 @@ export default function AdminPanelPage(): JSX.Element {
 
       {/* Tab Contents */}
       <div className="min-h-[500px]">
+        {/* SECURITY CENTER TAB */}
+        {activeTab === 'security' && (
+          <SecurityCenterTab
+            initialActivityId={selectedActivityId}
+            onClearInitialActivityId={() => setSelectedActivityId(null)}
+          />
+        )}
+
         {/* ANALYTICS TAB */}
         {activeTab === 'analytics' && (
           <div className="space-y-8">
